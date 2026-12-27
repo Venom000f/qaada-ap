@@ -20,7 +20,7 @@ async function loadStories(box) {
   const own = by.get(me.id);
   box.replaceChildren(
     circle(L('قصتك'), me.avatar, own?.some(s => !seen.has(s.id)), () => own ? viewStories(own) : composeStory(), !own),
-    ...[...by].filter(([id]) => id !== me.id).map(([, list]) =>
+    ...[...by].filter(([id]) => id !== me.id).sort((x, y) => +y[1].some(t => new Date(t.boost_until) > Date.now()) - +x[1].some(t => new Date(t.boost_until) > Date.now())).map(([, list]) =>
       circle(list[0].profiles.username, list[0].profiles.avatar, list.some(s => !seen.has(s.id)), () => viewStories(list))));
 }
 function viewStories(list, i = 0) {
@@ -73,31 +73,53 @@ function viewStories(list, i = 0) {
   const song = typeof meta.music === 'string' && h('audio', { src: meta.music, autoplay: true, loop: true });
   if (song) { if (view.media && s.video) view.media.muted = true; mid.append(song); }
   bar.style.animationDuration = secs + 's';
-  const views = h('b', {});
-  const foot = h('div', { className: 'sfoot' });
+  const foot = h('div', { className: 'sfoot ig' });
+  const stop = () => { clearTimeout(timer); bar.style.animationPlayState = 'paused'; view.media?.pause?.(); };
+  const panel = (title, ...c) => { stop(); const p = h('div', { className: 'writer', onclick: e => { if (e.target === p) p.remove(); } }, h('div', { className: 'sform' }, h('b', { textContent: title }), ...c.filter(Boolean), btn('إغلاق', () => p.remove()))); box.append(p); return p; };
+  const ic = (icon, label, run) => h('button', { type: 'button', className: 'act', onclick: run }, h('span', { textContent: icon }), h('small', { textContent: label }));
+  const friends = async () => (await relations()).filter(r => r.accepted).map(r => r.a === me.id ? r.to : r.from);
+  const msg = async (receiver, body) => ok(await sb.from('messages').insert({ receiver, body }));
+  const media = s.url ? (s.video ? s.url : '::img::' + s.url) : s.body;
+  const sendTo = async (title, note) => {
+    stop();
+    const list = await friends();
+    panel(title, ...list.map(u => { const x = btn(u.username, async () => { x.disabled = true; await msg(u.id, note); if (media) await msg(u.id, media); x.textContent = '✓ ' + u.username; }); return x; }), !list.length && h('small', { textContent: 'لا يوجد أصدقاء بعد' }));
+  };
+  const checks = async (title, on, set) => {
+    const list = await friends();
+    panel(title, ...list.map(u => { const c = h('input', { type: 'checkbox', checked: on.has(u.id), onchange: async () => { c.checked ? on.add(u.id) : on.delete(u.id); await set(u.id, c.checked, on); } }); return h('label', { className: 'pickrow' }, h('span', { textContent: u.username }), c); }));
+  };
+  const change = async patch => { ok(await sb.from('stories').update(patch).eq('id', s.id)); Object.assign(s, patch); };
   if (own) {
-    sb.from('story_views').select('profiles!user_id(username)').eq('story_id', s.id).then(r => {
-      const v = r.data || [];
-      views.textContent = `👁 ${v.length}${v.length ? ': ' + v.map(x => x.profiles.username).join(', ') : ''}`;
-    });
-    const replies = meta.items?.some(x => x.t === 'q') && btn('الردود', async () => {
-      pause();
+    let seen = [];
+    const activity = ic('👥', 'النشاط', () => panel(`شاهدها ${seen.length}`, ...seen.map(u => row(u)), !seen.length && h('small', { textContent: 'لا أحد بعد' })));
+    sb.from('story_views').select('profiles!user_id(id,username,avatar)').eq('story_id', s.id).then(r => { seen = (r.data || []).map(x => x.profiles); activity.lastChild.textContent = 'النشاط ' + seen.length; });
+    const replies = async () => {
       const data = (await sb.from('story_answers').select('k,v,profiles!user_id(username)').eq('story_id', s.id)).data || [];
-      const got = data.filter(a => meta.items[a.k]?.t === 'q');
-      const sheet = h('div', { className: 'writer', onclick: e => { if (e.target === sheet) sheet.remove(); } },
-        h('div', { className: 'sform' }, h('b', { textContent: 'الردود' }), ...got.map(a => h('p', { dir: 'auto', textContent: `${a.profiles.username}: ${a.v}` })), !got.length && h('small', { textContent: 'لا توجد ردود بعد' }), btn('إغلاق', () => sheet.remove())));
-      box.append(sheet);
-    });
-    foot.append(views, ...[replies].filter(Boolean), iconBtn('+ قصة', 'add', () => { clearTimeout(timer); box.remove(); composeStory(); }), btn('حذف', async () => {
-      clearTimeout(timer);
+      panel('الردود', ...data.filter(x => meta.items[x.k]?.t === 'q').map(x => h('p', { dir: 'auto', textContent: `${x.profiles.username}: ${x.v}` })));
+    };
+    const remove = async () => {
       ok(await sb.from('stories').delete().eq('id', s.id));
       const gone = [s.path, meta.musicPath, ...(meta.items || []).map(x => x.path)].filter(Boolean);
       if (gone.length) await sb.storage.from('media').remove(gone);
       box.remove(); feed();
-    }));
-  } else sb.from('story_views').insert({ story_id: s.id }).then(() => {});
+    };
+    const more = () => { const p = panel('المزيد',
+      meta.items?.some(x => x.t === 'q') && btn('الردود', () => { p.remove(); replies(); }),
+      btn('🙈 إخفاؤها عن بعض الأصدقاء', () => { p.remove(); checks('إخفاء القصة عن', new Set(s.hidden), (id, v, on) => change({ hidden: [...on] })); }),
+      btn(s.close_only ? '⭐ إظهارها لكل المتابعين' : '⭐ للأصدقاء المقرّبين فقط', async () => { await change({ close_only: !s.close_only }); p.remove(); say('تم'); }),
+      btn('✏️ قائمة المقرّبين', async () => { p.remove(); const r = await sb.from('close_friends').select('friend_id').eq('user_id', me.id); checks('الأصدقاء المقرّبون', new Set(ok(r).map(x => x.friend_id)), async (id, v) => ok(await (v ? sb.from('close_friends').insert({ friend_id: id }) : sb.from('close_friends').delete().match({ user_id: me.id, friend_id: id })))); }),
+      btn('🗑️ حذف القصة', remove)); };
+    const boost = () => { const p = panel('ترويج القصة 24 ساعة', btn('ادفع 100 FON', async () => { p.remove(); const { error } = await sb.rpc('fon_boost_story', { sid: String(s.id) }); say(error ? error.message : 'تم الترويج'); })); };
+    foot.append(activity, ic('➤', 'إرسال', () => sendTo('إرسال القصة إلى', '📖 شاهد قصتي')), ic('📈', 'بوست', boost), ic('@', 'منشن', () => sendTo('الإشارة إلى', '🏷️ أشرت إليك في قصتي')), ic('⋮', 'المزيد', more));
+  } else {
+    sb.from('story_views').insert({ story_id: s.id }).then(() => {});
+    const reply = h('input', { placeholder: 'قل شيئاً…', dir: 'auto', onfocus: stop });
+    foot.append(reply, ic('➤', 'رد', async () => { const v = reply.value.trim(); if (!v) return; await msg(s.user_id, '↩️ رد على قصتك: ' + v); reply.value = ''; say('تم الإرسال'); }));
+  }
+  const face = h('i', { className: 'av', onclick: () => { if (own) { clearTimeout(timer); box.remove(); composeStory(); } } }, pic(own ? me.avatar : s.profiles.avatar), own && h('b', { textContent: '+' }));
   box.append(h('div', { className: 'bar' }, bar),
-    h('div', { className: 'shead' }, h('b', { textContent: `${own ? L('قصتك') : s.profiles.username} · ${ago(s.created_at)}` }), btn('✕', () => leave(false))),
+    h('div', { className: 'shead' }, face, h('b', { textContent: own ? L('قصتك') : s.profiles.username }), h('small', { textContent: ago(s.created_at) }), btn('✕', () => leave(false))),
     mid, foot);
   document.body.append(box);
   keep('st-seen', [...seenStories().add(s.id)].slice(-300));
