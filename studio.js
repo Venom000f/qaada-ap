@@ -840,7 +840,10 @@ async function studio() {
     h('button', { type: 'button', className: 'card an', onclick: pickPost },
       h('div', { className: 'anh' }, h('b', { textContent: 'البيانات التحليلية' }), h('span', { textContent: '‹' })),
       h('div', { className: 'three' }, col('مشاهدات المنشورات', 'views'), col('صافي المتابعين', 'followers', true), col('الإعجابات', 'likes'))),
-    ...await verifyCard()));
+    // مربع «المتجر بعد الخصم» (perks) لا يظهر في الستوديو
+    ...(await verifyCard()).filter(e => !e.classList.contains('perks'))));
+  // يفتح الستوديو من الأعلى
+  view.scrollTop = 0; window.scrollTo(0, 0);
 }
 async function pickPost() {
   const list = ok(await sb.from('posts').select(POSTS).eq('user_id', me.id).is('highlight', null).order('created_at', { ascending: false }));
