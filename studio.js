@@ -30,7 +30,7 @@ function viewStories(list, i = 0) {
   const meta = s.meta || {};
   const secs = s.video ? 30 : typeof meta.music === 'string' || meta.items?.some(x => ['q', 'poll', 'slider'].includes(x.t)) ? 15 : 5;
   let timer;
-  const box = h('div', { className: 'story' });
+  const box = h('div', { className: 'story tall' });
   const leave = next => { clearTimeout(timer); box.remove(); next ? viewStories(list, i + 1) : feed(); };
   const bar = h('i'), mid = h('div', { className: 'mid', onclick: () => leave(true) });
   const pause = () => { clearTimeout(timer); bar.style.animationPlayState = 'paused'; };
@@ -69,6 +69,7 @@ function viewStories(list, i = 0) {
   const view = stage(s.url, s.video, meta, live);
   if (s.video) view.media.onended = () => leave(true);
   mid.append(view.box);
+  view.media?.addEventListener(s.video ? 'loadedmetadata' : 'load', () => { const m = view.media; if ((m.videoHeight || m.naturalHeight) > (m.videoWidth || m.naturalWidth) * 1.3) m.style.objectFit = 'cover'; });
   if (s.body) mid.append(h('p', { dir: 'auto', textContent: s.body }));
   const song = typeof meta.music === 'string' && h('audio', { src: meta.music, autoplay: true, loop: true });
   if (song) { if (view.media && s.video) view.media.muted = true; mid.append(song); }
@@ -128,9 +129,9 @@ function viewStories(list, i = 0) {
     const more = () => sheet(T('المزيد', 'Plus'),
       meta.items?.some(x => x.t === 'q') && item('at', T('الردود', 'Réponses'), replies),
       item('eye', T('إخفاء القصة عن…', 'Masquer la story à…'), () => checks(T('إخفاء القصة عن', 'Masquer à'), new Set(s.hidden), (id, v, on) => change({ hidden: [...on] }))),
-      item('star', s.close_only ? T('للمقرّبين فقط: مفعّل', 'Amis proches uniquement : activé') : T('للمقرّبين فقط', 'Amis proches uniquement'), async () => { await change({ close_only: !s.close_only }); more(); }, s.close_only ? 'green' : ''),
+      item('star', s.close_only ? T('للمقرّبين فقط: مفعّل', 'Amis proches uniquement : activé') : T('للمقرّبين فقط', 'Amis proches uniquement'), async () => { await change({ close_only: !s.close_only }); more(); }, s.close_only ? 'okgreen' : ''),
       item('users', T('قائمة المقرّبين', 'Liste d’amis proches'), closeList),
-      item('trash', T('حذف', 'Supprimer'), () => sheet(T('حذف هذه القصة؟', 'Supprimer cette story ?'), item('trash', T('حذف', 'Supprimer'), drop, 'red'), item('x', T('إلغاء', 'Annuler'), shut)), 'red'));
+      item('trash', T('حذف', 'Supprimer'), () => sheet(T('حذف هذه القصة؟', 'Supprimer cette story ?'), item('trash', T('حذف', 'Supprimer'), drop, 'danger'), item('x', T('إلغاء', 'Annuler'), shut)), 'danger'));
     foot.append(act('users', T('النشاط', 'Activité'), activity),
       act('send', T('إرسال', 'Envoyer'), () => sendTo(T('إرسال إلى', 'Envoyer à'), T('إرسال', 'Envoyer'), T('تم', 'Envoyé'), '📖 شاهد قصتي')),
       act('boost', T('بوست', 'Booster'), boost),
