@@ -44,7 +44,7 @@ const row = (u, ...x) => h('div', { className: 'row' }, pic(u.avatar), named(h('
 // توثيق الحساب: نجمة واسم ذهبي دائماً، وأول البحث وخصم 30% لمدة 30 يوماً
 const VERIFY_PRICE = 10000;
 let stars = new Map();
-const starDays = id => { const v = stars.get(id); return v ? Math.max(0, 30 - Math.floor((Date.now() - new Date(v.at)) / 864e5)) : 0; };
+const starDays = id => { const v = stars.get(id); return v ? Math.min(30, Math.max(0, 30 - Math.floor((Date.now() - new Date(v.at)) / 864e5))) : 0; };
 const starred = id => starDays(id) > 0;
 const cut = n => me && starred(me.id) ? Math.round(n * 7 / 10) : n; // نفس حساب fon_price بالسيرفر
 const vstar = () => h('span', { className: 'vstar', textContent: '★', title: 'موثق' });
