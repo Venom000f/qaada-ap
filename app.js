@@ -39,7 +39,45 @@ const tab = i => [...nav.children].forEach((b, j) => b.classList.toggle('on', i 
 const btn = (textContent, onclick) => h('button', { type: 'button', textContent, onclick });
 const NOPIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#1877ff"/><circle cx="50" cy="39" r="17" fill="#fff"/><path d="M19 79c2-17 15-21 31-21s29 4 31 21c-9 7-53 7-62 0z" fill="#fff"/></svg>');
 const pic = u => h('img', { src: u || NOPIC, className: 'av', alt: '' });
-const row = (u, ...x) => h('div', { className: 'row' }, pic(u.avatar), h('b', { textContent: u.username }), ...x);
+const row = (u, ...x) => h('div', { className: 'row' }, pic(u.avatar), named(h('b', { textContent: u.username }), u.id), ...x);
+
+// توثيق الحساب: نجمة واسم ذهبي دائماً، وأول البحث وخصم 30% لمدة 30 يوماً
+const VERIFY_PRICE = 10000;
+let stars = new Map();
+const starDays = id => { const v = stars.get(id); return v ? Math.max(0, 30 - Math.floor((Date.now() - new Date(v.at)) / 864e5)) : 0; };
+const starred = id => starDays(id) > 0;
+const cut = n => me && starred(me.id) ? Math.round(n * 7 / 10) : n; // نفس حساب fon_price بالسيرفر
+const vstar = () => h('span', { className: 'vstar', textContent: '★', title: 'موثق' });
+function named(el, id) {
+  if (stars.has(id)) { el.classList.add('gold'); el.append(' ', vstar()); }
+  return el;
+}
+async function loadStars() {
+  const { data } = await sb.from('fon_verified').select('user_id,num,at');
+  if (data) stars = new Map(data.map(v => [v.user_id, v]));
+}
+async function verifyPage() {
+  await loadStars();
+  const balance = ok(await sb.rpc('fon_balance'));
+  const mine = stars.get(me.id), days = starDays(me.id);
+  const perks = [['★', 'نجمة زرقاء جنب اسمك'], ['🟡', 'اسمك باللون الذهبي'], ['🔎', 'تظهر أول نتائج البحث', true], ['🔢', 'رقم توثيق خاص بك'], ['🏷️', 'خصم 30% على مشتريات التطبيق', true], ['📈', 'منشوراتك تظهر أكثر بنسبة 5%']];
+  const buy = btn(`${VERIFY_PRICE} FON`, async () => {
+    if (balance < VERIFY_PRICE) return say('رصيدك غير كاف');
+    if (!confirm(`توثيق الحساب بـ ${VERIFY_PRICE} FON؟`)) return;
+    buy.disabled = true;
+    try {
+      if (ok(await sb.rpc('fon_verify'))) { await verifyPage(); say('تم توثيق حسابك'); } else say('رصيدك غير كاف');
+    } finally { buy.disabled = false; }
+  });
+  buy.dir = 'ltr';
+  show(h('div', { className: 'page' }, topBar('توثيق الحساب', () => profile()),
+    h('div', { className: 'card verify' },
+      h('div', { className: 'vhead' }, h('b', {}, 'توثيق الحساب ', vstar()), h('small', { textContent: mine ? 'حسابك موثق' : 'دفعة واحدة' })),
+      ...perks.map(([i, t, limited]) => h('div', { className: 'perk' }, h('span', { textContent: i }), h('span', { textContent: t }),
+        limited && h('em', { textContent: !mine ? '30 يوم' : days ? `باقي ${days} يوم` : 'انتهت' }))),
+      mine ? h('b', { className: 'gold vnum', dir: 'ltr', textContent: '#' + mine.num }) : buy),
+    !mine && h('small', { textContent: `${L('رصيدك')}: ${balance} FON` })));
+}
 let sb, me, chat = null, chatUser = null;
 
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -141,7 +179,7 @@ async function comments(p, counter) {
     list.replaceChildren(...c.map(x => {
       const u = us.find(y => y.id === x.user_id) || { username: 'مستخدم' };
       const del = x.user_id === me.id && btn('حذف', async () => { ok(await sb.from('post_comments').delete().eq('id', x.id)); load(); });
-      return h('div', { className: 'row' }, pic(u.avatar), h('div', { className: 'ctext' }, h('b', { textContent: u.username, onclick: () => { sheet.remove(); profile(u); } }), h('span', { dir: 'auto', textContent: x.body })), del);
+      return h('div', { className: 'row' }, pic(u.avatar), h('div', { className: 'ctext' }, named(h('b', { textContent: u.username, onclick: () => { sheet.remove(); profile(u); } }), x.user_id), h('span', { dir: 'auto', textContent: x.body })), del);
     }));
     if (!c.length) list.append(h('p', { textContent: 'كن أول من يعلّق' }));
   };
@@ -235,7 +273,7 @@ function post(p, likes, total, saved, followed) {
   const n = h('small', { textContent: total || '' });
   const talk = ib('comment', 'تعليقات', () => comments(p, n)); talk.append(n);
   el.append(avatar, h('div', { className: 'body' },
-    h('header', {}, h('b', { textContent: u.username, onclick: open }), ...[followButton(u, followed)].filter(Boolean), h('small', { textContent: ago(p.created_at) }), p.ai && h('small', { className: 'ai', textContent: '🤖 ذكاء اصطناعي' }), h('span', { className: 'grow' }), ...[del].filter(Boolean)),
+    h('header', {}, named(h('b', { textContent: u.username, onclick: open }), u.id), ...[followButton(u, followed)].filter(Boolean), h('small', { textContent: ago(p.created_at) }), p.ai && h('small', { className: 'ai', textContent: '🤖 ذكاء اصطناعي' }), h('span', { className: 'grow' }), ...[del].filter(Boolean)),
     ...[p.caption && h('p', { dir: 'auto', textContent: p.caption }), m].filter(Boolean),
     h('footer', {}, toggle('post_likes', p, likes.some(x => x.user_id === me.id), likes.length), !p.no_comments && talk, (own || !p.no_save) && toggle('saved_posts', p, saved), ...[p.user_id === me.id && Object.assign(btn('ترويج', () => boost(p.id)), { className: 'mini' })].filter(Boolean), h('span', { className: 'grow' }), views)));
   el.post = p.id; el.views = p.hide_views && !own ? h('small') : views; watch.observe(el);
@@ -248,6 +286,10 @@ const POSTS = '*,profiles!user_id(username,avatar)';
 async function feed() {
   tab(0);
   let list = ok(await sb.from('posts').select(POSTS).is('highlight', null).order('created_at', { ascending: false }).limit(30));
+  await loadStars();
+  // منشور الموثق يُحسب أحدث بنسبة 5%
+  const age = p => (Date.now() - new Date(p.created_at)) * (stars.has(p.user_id) ? .95 : 1);
+  list.sort((a, b) => age(a) - age(b));
   const hot = (await sb.rpc('fon_boosted')).data || [];
   if (hot.length) {
     const top = ok(await sb.from('posts').select(POSTS).in('id', hot));
@@ -266,11 +308,11 @@ function viewPicker() {
   const valid = () => { const n = get(); return n === 0 || (Number.isInteger(n) && n >= 10 && n <= 100000); };
   const update = () => {
     const n = get();
-    total.textContent = !valid() ? L('العدد من 10 إلى 100000') : n ? `${L('السعر')}: ${price(n)} FON` : '';
+    total.textContent = !valid() ? L('العدد من 10 إلى 100000') : n ? `${L('السعر')}: ${cut(price(n))} FON` : '';
     [...tiers.children].forEach(b => b.classList.toggle('on', Number(b.value) === n));
   };
   const tiers = h('div', { className: 'tiers' }, ...[10, 100, 500].map(n => h('button', { type: 'button', className: 'tile', value: n, onclick: () => { input.value = get() === n ? '' : n; update(); } },
-    h('b', { textContent: `👁 ${n}` }), h('small', { textContent: `${price(n)} FON` }))));
+    h('b', { textContent: `👁 ${n}` }), h('small', { textContent: `${cut(price(n))} FON` }))));
   input.oninput = update;
   return { el: h('div', { className: 'picker' }, tiers, input, total), get, valid };
 }
@@ -334,7 +376,15 @@ async function search() {
     const mine = ++last, t = q.value.trim().replace(/[\\%_]/g, '\\$&').replace(/\s+/g, '%');
     let query = sb.from('profiles').select().neq('id', me.id).order('username').limit(30);
     if (t) query = query.ilike('username', `%${t}%`);
-    const users = ok(await query);
+    let users = ok(await query);
+    await loadStars();
+    const top = [...stars.keys()].filter(id => id !== me.id && starred(id));
+    if (top.length) {
+      let first = sb.from('profiles').select().in('id', top).order('username').limit(30);
+      if (t) first = first.ilike('username', `%${t}%`);
+      const found30 = ok(await first);
+      users = [...found30, ...users.filter(u => !found30.some(x => x.id === u.id))];
+    }
     if (mine !== last) return;
     found.replaceChildren(...users.map(u => tapRow(u, profile, action(u, rows, search))));
     if (!users.length) found.append(h('p', { textContent: 'لا يوجد حساب بهذا الاسم' }));
@@ -465,13 +515,13 @@ function relPanel(u) {
   const item = (icon, label, on, run) => h('button', { type: 'button', className: on ? 'relrow on' : 'relrow', onclick: run }, h('span', { textContent: icon }), h('b', { textContent: label }));
   const now = prefs(u.id);
   const name = h('input', { placeholder: 'اسم خاص بك (8 حروف)', maxLength: 8 });
-  const buy = btn('شراء بـ 250 FON', async () => {
+  const buy = btn(`شراء بـ ${cut(250)} FON`, async () => {
     const value = name.value.trim(); if (!value || [...value].length > 8) return say('اكتب من 1 إلى 8 حروف');
     buy.disabled = true;
-    const r = await sb.rpc('fon_relation', { name: value });
+    await sb.rpc('fon_balance');
+    const r = await sb.rpc('fon_buy_label', { label: value });
     buy.disabled = false;
-    if (r.error) return say(r.error.code === 'PGRST202' ? 'هذه الخاصية لم تُفعّل بعد' : r.error.message);
-    if (!r.data) return say('رصيدك غير كاف');
+    if (r.error) return say(r.error.message);
     choose({ rel: 'custom', custom: value }); buy.closest('.sheet').remove(); say('تم الشراء');
   });
   panel('من يكون بالنسبة لك؟',
@@ -1007,7 +1057,7 @@ async function profile(u = me) {
   const stat = (n, t) => h('div', {}, h('b', { textContent: n }), h('small', { textContent: t }));
 
   let actions;
-  if (own) actions = [btn('تعديل الملف', editProfile)];
+  if (own) actions = [btn('تعديل الملف', editProfile), btn('توثيق الحساب ★', verifyPage)];
   else {
     const ask = { requester: me.id, target: u.id };
     const asked = locked && ok(await sb.from('follow_requests').select().match(ask)).length;
@@ -1053,7 +1103,7 @@ async function profile(u = me) {
   show(h('div', { className: 'profile' },
     cover, corner,
     h('div', { className: 'info' }, pic(full.avatar),
-      h('h2', { dir: 'auto', textContent: (full.display_name || full.username) + (full.is_private ? ' 🔒' : '') }), h('div', { className: 'glass' }, !locked && badgeRow(full), fon,
+      named(h('h2', { dir: 'auto', textContent: (full.display_name || full.username) + (full.is_private ? ' 🔒' : '') }), u.id), h('div', { className: 'glass' }, !locked && badgeRow(full), fon,
       !locked && full.bio && h('p', { dir: 'auto', textContent: full.bio }),
       h('div', { className: 'stats' }, !locked && stat(posts.length, 'منشور'), stat(followers, 'متابِع'), stat(following, 'يتابع'))),
       h('div', { className: 'acts' }, ...actions.filter(Boolean))),
@@ -1081,7 +1131,7 @@ function editProfile() {
       ok(await sb.from('profiles').update(v).eq('id', me.id)); Object.assign(me, v); profile();
     } finally { done.disabled = false; }
   } }, topBar('تعديل الملف', () => profile()), face, change('تغيير الصورة', avatar), change('تغيير الخلفية', wall),
-    h('small', { textContent: 'تغيير الاسم يكلف 100 FON' }), h('label', {}, 'الاسم', name), h('label', {}, 'اسم المستخدم', user), h('label', {}, 'النبذة', bio), done, avatar, wall));
+    h('small', { textContent: `تغيير الاسم يكلف ${cut(100)} FON` }), h('label', {}, 'الاسم', name), h('label', {}, 'اسم المستخدم', user), h('label', {}, 'النبذة', bio), done, avatar, wall));
 }
 
 const THEMES = [['light', 'صباحي', '☀️', 0], ['dark', 'ليلي', '🌙', 0], ['nature', 'الطبيعة', '🌿', 250], ['ocean', 'المحيط', '🌊', 250], ['love', 'الحب', '❤️', 250]];
@@ -1091,7 +1141,7 @@ async function picker(box, items, key, asking) {
   const active = document.documentElement.dataset[key] || '';
   box.replaceChildren(h('p', { className: 'bal' }, coin(), `${balance} FON`), ...items.map(([id, name, icon, price]) => {
     const has = !price || owned.includes(id);
-    const note = id === active ? L('مفعّل') : has ? L(price ? 'مملوك' : 'مجاني') : asking === id ? L('اضغط للشراء') : `🔒 ${price} FON`;
+    const note = id === active ? L('مفعّل') : has ? L(price ? 'مملوك' : 'مجاني') : asking === id ? L('اضغط للشراء') : `🔒 ${cut(price)} FON`;
     return h('button', { type: 'button', className: id === active ? 'theme on' : 'theme', onclick: async e => {
       if (!has && asking !== id) return picker(box, items, key, id);
       e.currentTarget.disabled = true;
@@ -1207,6 +1257,7 @@ async function start() {
     if (!me) return setup(session.user.id);
     keep('me', me);
   }
+  await loadStars().catch(() => {});
   paint(); drawNav(); nav.hidden = false; navBadge(); if (!document.documentElement.classList.contains('bubble')) feed();
   sb.realtime.setAuth(session.access_token);
   sb.channel('call-' + me.id).on('broadcast', { event: 'sig' }, onSignal).subscribe();

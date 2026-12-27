@@ -61,10 +61,10 @@ async function badgesPage() {
     }));
   });
   const emoji = h('input', { placeholder: '⭐', maxLength: 8 }), name = h('input', { dir: 'auto', placeholder: 'اسم الشارة', maxLength: 20 });
-  const make = btn('اصنعها بـ 1000 FON', async () => {
+  const make = btn(`اصنعها بـ ${cut(1000)} FON`, async () => {
     const e = emoji.value.trim(), n = name.value.trim();
     if (!e || n.length < 2) return say('اكتب رمزاً واسماً من حرفين على الأقل');
-    if (!confirm(L('سيتم خصم 1000 FON، متأكد؟'))) return;
+    if (!confirm(`سيتم خصم ${cut(1000)} FON، متأكد؟`)) return;
     make.disabled = true;
     try {
       if (ok(await sb.rpc('fon_badge', { emoji: e, name: n }))) { say('تم الشراء'); profile(); } else say('رصيدك غير كاف');
