@@ -265,6 +265,7 @@ async function camera(facing = 'user') {
 }
 
 // ===== 3) التعديل =====
+const TRACKS = [{"n": "هدوء", "c": "هادئة", "src": "music1.mp3"}, {"n": "وثائقي هادئ", "c": "هادئة", "src": "music2.mp3"}, {"n": "رياضة وحماس", "c": "حماسية", "src": "music3.mp3"}, {"n": "راب الشارع", "c": "حماسية", "src": "music4.mp3"}, {"n": "راب السيارة", "c": "حماسية", "src": "music5.mp3"}, {"n": "فونك", "c": "حماسية", "src": "music6.mp3"}, {"n": "تيك توك 1", "c": "ترند", "src": "music7.mp3"}, {"n": "تيك توك 2", "c": "ترند", "src": "music8.mp3"}, {"n": "عربي", "c": "عربية", "src": "music9.mp3"}, {"n": "رمضان كريم", "c": "رمضان", "src": "music10.mp3"}, {"n": "رمضان 2", "c": "رمضان", "src": "music11.mp3"}];
 function editStory({ file = null, video = false, mirror = false }) {
   const meta = { items: [], lines: [], f: 0, bg: 0, frame: 0, mirror, zoom: [1, 0, 0] };
   const url = file && URL.createObjectURL(file);
@@ -434,13 +435,29 @@ function editStory({ file = null, video = false, mirror = false }) {
 
   const songs = picker_('audio/*', f => {
     if (f.size > 10e6) return say('الأغنية أكبر من 10 ميغا');
-    music = f; audio.src = URL.createObjectURL(f); audio.play().catch(() => {}); musicTray();
+    music = f; play(srcOf(f)); say('🎵 ' + f.name);
   });
-  const musicTray = () => {
+  // مكتبة الموسيقى: استماع ثم اختيار
+  const play = src => { audio.src = src; audio.play().catch(() => {}); };
+  const srcOf = m => m.src || (m.url ||= URL.createObjectURL(m));
+  function musicTray() {
     closeTray();
-    if (!music) return songs.click();
-    mode('music', h('b', { dir: 'auto', textContent: '🎵 ' + music.name }), btn('تغيير', () => songs.click()), btn('إزالة', () => { music = null; audio.pause(); audio.removeAttribute('src'); closeTray(); }));
-  };
+    let cat = 'الكل';
+    const done = () => { if (music) play(srcOf(music)); else { audio.pause(); audio.removeAttribute('src'); } sheet.remove(); };
+    const find = h('input', { type: 'search', placeholder: 'ابحث عن موسيقى', oninput: () => draw() });
+    const cats = h('div', { className: 'mcats' }), list = h('div', { className: 'mlist' });
+    const draw = () => {
+      cats.replaceChildren(...['الكل', ...new Set(TRACKS.map(t => t.c))].map(c => { const x = btn(c, () => { cat = c; draw(); }); x.className = c === cat ? 'on' : ''; return x; }));
+      list.replaceChildren(...TRACKS.filter(t => (cat === 'الكل' || t.c === cat) && t.n.includes(find.value.trim())).map(t => {
+        const name = btn((music?.src === t.src ? '✓ ' : '▶ ') + t.n, () => play(t.src));
+        return h('div', {}, name, btn('اختيار', () => { music = { name: t.n, src: t.src }; done(); }));
+      }));
+    };
+    const sheet = panel_(h('div', { className: 'bottom_' }, find, cats, list,
+      h('div', { className: 'mcats' }, btn('📁 من هاتفي', () => { done(); songs.click(); }), music && btn('إزالة الموسيقى', () => { music = null; done(); }), btn('إغلاق', done))));
+    sheet.onclick = e => { if (e.target === sheet) done(); };
+    draw();
+  }
   const pictures = picker_('image/*', f => {
     if (f.size > 10e6) return say('الصورة أكبر من 10 ميغا');
     const src = URL.createObjectURL(f); photos.set(src, f); add({ t: 'photo', src, s: 8 });
@@ -491,14 +508,15 @@ function editStory({ file = null, video = false, mirror = false }) {
     close(); composeStory();
   };
   const send = btn('قصتك ➤', async () => {
-    if (!file && !meta.items.length && !meta.lines.length) return say('أضف صورة أو اكتب شيئاً');
+    if (!file && !music && !meta.items.length && !meta.lines.length) return say('أضف صورة أو اكتب شيئاً');
     send.disabled = true;
     try {
       const out = JSON.parse(snap());
       out.ar = Math.round(s.box.clientWidth / s.box.clientHeight * 1000) / 1000;
       for (const it of out.items) if (it.t === 'photo' && photos.has(it.src)) { const p = await up(photos.get(it.src)); it.src = p.url; it.path = p.path; }
       const m = file ? await up(file) : {};
-      if (music) { const a = await up(music); out.music = a.url; out.musicPath = a.path; }
+      if (music?.src) out.music = music.src;
+      else if (music) { const a = await up(music); out.music = a.url; out.musicPath = a.path; }
       ok(await sb.from('stories').insert({ ...m, video, body: null, meta: out }));
       close(); await feed(); say('تمت إضافة القصة');
     } finally { send.disabled = false; }
