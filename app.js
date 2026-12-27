@@ -1242,7 +1242,7 @@ function settings() {
 }
 
 function drawNav() {
-  nav.replaceChildren(ib('home', 'الرئيسية', feed), ib('search', 'البحث', search), ib('add', 'نشر', compose), ib('send', 'الرسائل', chats), ib('user', 'حسابي', () => profile()));
+  nav.replaceChildren(ib('home', 'الرئيسية', feed), ib('search', 'البحث', search), ib('add', 'نشر', () => camera()), ib('send', 'الرسائل', chats), ib('user', 'حسابي', () => profile()));
 }
 if (location.search.includes('bubble')) document.documentElement.classList.add('bubble');
 async function start() {

@@ -28,11 +28,14 @@ function viewStories(list, i = 0) {
   if (!s) return feed();
   const own = s.user_id === me.id;
   const meta = s.meta || {};
-  const secs = s.video ? 30 : typeof meta.music === 'string' || meta.items?.some(x => ['q', 'poll', 'slider'].includes(x.t)) ? 15 : 5;
+  const secs = s.video ? 60 : typeof meta.music === 'string' || meta.items?.some(x => ['q', 'poll', 'slider'].includes(x.t)) ? 15 : 5;
   let timer;
   const box = h('div', { className: 'story tall' });
   const leave = next => { clearTimeout(timer); box.remove(); next ? viewStories(list, i + 1) : feed(); };
-  const bar = h('i'), mid = h('div', { className: 'mid', onclick: () => leave(true) });
+  const bar = h('i'), mid = h('div', { className: 'mid', onclick: e => {
+    const rtl = getComputedStyle(document.documentElement).direction === 'rtl', at = e.clientX / innerWidth;
+    if (rtl ? at > 2 / 3 : at < 1 / 3) { clearTimeout(timer); box.remove(); viewStories(list, Math.max(i - 1, 0)); } else leave(true);
+  } });
   let left = secs * 1000, since = 0;
   const pause = () => { clearTimeout(timer); if (since) { left -= Date.now() - since; since = 0; } bar.style.animationPlayState = 'paused'; };
   const run = () => {
@@ -267,36 +270,162 @@ function picker_(accept, done) {
   const i = h('input', { type: 'file', accept, hidden: true, onchange: () => { if (i.files[0]) done(i.files[0]); i.value = ''; } });
   return i;
 }
-function composeStory() {
+function composeStory() { camera(); }
+function pickStory() {
   const pickFile = f => {
     if (f.size > 50e6) return say('الملف أكبر من 50 ميغا');
     box.remove(); editStory({ file: f, video: f.type.startsWith('video') });
   };
   // ملفان منفصلان: منتقي أندرويد يعرض نوعاً واحداً فقط
   const photo = picker_('image/*', pickFile), clip = picker_('video/*', pickFile);
-  const tile = (mark, label, run) => h('button', { type: 'button', className: 'tile_', onclick: run }, h('span', { textContent: mark }), h('b', { textContent: label }));
+  const ICONS = {
+    camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13" r="3.5"/>',
+    photo: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+    video: '<rect x="3" y="5" width="18" height="14" rx="5"/><path d="M10 9.5l5 2.5-5 2.5z"/>',
+    text: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>' };
+  const tile = (name, label, hint, run) => {
+    const mark = h('span', { className: 'mk ' + name });
+    mark.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[name]}</svg>`;
+    return h('button', { type: 'button', className: 'tile_ pro', onclick: run }, mark, h('b', { textContent: label }), h('small', { textContent: hint }));
+  };
   const box = overlay(
     h('div', { className: 'shead' }, round('إغلاق', '✕', () => box.remove()), h('b', { textContent: 'أضف إلى القصة' }), h('span', {})),
     h('div', { className: 'tiles' },
-      tile('📷', 'الكاميرا', () => { box.remove(); camera(); }),
-      tile('🖼️', 'صورة من المعرض', () => photo.click()),
-      tile('🎞️', 'فيديو من المعرض', () => clip.click()),
-      tile('Aa', 'كتابة', () => { box.remove(); editStory({}); })),
+      tile('camera', 'الكاميرا', 'صورة أو فيديو', () => { box.remove(); camera(); }),
+      tile('photo', 'صورة من المعرض', 'من هاتفك', () => photo.click()),
+      tile('video', 'فيديو من المعرض', 'حتى 50 ميغا', () => clip.click()),
+      tile('text', 'كتابة', 'نص على خلفية ملونة', () => { box.remove(); editStory({}); })),
     photo, clip);
 }
 
 // ===== 2) الكاميرا: ضغطة للصورة، ضغط مطوّل للفيديو =====
-async function camera(facing = 'user') {
+// يعرض الغلاف المختار على كل فيديو منشور
+const setCover = v => { const c = v.getAttribute('src')?.split('#cover=')[1]; if (c) v.poster = decodeURIComponent(c.split('#')[0]); };
+new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => { if (n.nodeName === 'VIDEO') setCover(n); else n.querySelectorAll?.('video').forEach(setCover); }))).observe(document.documentElement, { childList: true, subtree: true });
+
+// ===== صفحة النشر =====
+const draftStore = (mode, value) => new Promise((done, fail) => {
+  const open = indexedDB.open('drafts', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('d');
+  open.onerror = () => fail(open.error);
+  open.onsuccess = () => {
+    const os = open.result.transaction('d', 'readwrite').objectStore('d');
+    const r = mode === 'put' ? os.put(value, me.id) : mode === 'delete' ? os.delete(me.id) : os.get(me.id);
+    r.onsuccess = () => done(r.result); r.onerror = () => fail(r.error);
+  };
+});
+function publishPage({ file, video = false, mirror = false, f = 0, caption = '' }) {
+  const url = URL.createObjectURL(file);
+  const view = video ? h('video', { src: url, muted: true, playsInline: true, preload: 'auto' }) : h('img', { src: url, alt: '' });
+  view.style.filter = FILTERS[f][1];
+  const text = h('textarea', { placeholder: 'اكتب وصفاً لمنشورك…', maxLength: 500, rows: 5, dir: 'auto', value: caption });
+  const add = c => { text.setRangeText(c, text.selectionStart, text.selectionEnd, 'end'); text.focus(); };
+  const flags = {}, sw = (key, label) => { const i = h('input', { type: 'checkbox', className: 'sw' }); flags[key] = i; return h('label', { className: 'prow' }, h('b', { textContent: label }), i); };
+  const picker = viewPicker();
+  const fold = (label, ...c) => h('details', {}, h('summary', { className: 'prow' }, h('b', { textContent: label }), h('span', { textContent: '‹' })), ...c);
+  const close = () => page.remove();
+  // غلاف الفيديو: لقطة من الفيديو أو صورة من المعرض
+  let custom = null;
+  const shown = h('img', { alt: 'الغلاف', hidden: true });
+  const own = picker_('image/*', file => { custom = file; shown.src = URL.createObjectURL(file); shown.hidden = false; view.hidden = true; });
+  function pickCover() {
+    const big = h('video', { src: url, muted: true, playsInline: true, preload: 'auto' });
+    big.style.filter = FILTERS[f][1];
+    const frames = h('div', { className: 'frames' }), box = h('div', { className: 'sel' });
+    const strip = h('div', { className: 'filmstrip', dir: 'ltr' }, frames, box);
+    const total = () => Number.isFinite(view.duration) ? view.duration : 0;
+    let at = custom ? 0 : view.currentTime;
+    const place = () => { box.style.left = (total() ? at / total() : 0) * 86 + '%'; big.currentTime = at; };
+    const drag = e => { const r = strip.getBoundingClientRect(); at = Math.min(Math.max((e.clientX - r.left - r.width * .07) / (r.width * .86), 0), 1) * total(); place(); };
+    strip.onpointerdown = e => { strip.setPointerCapture(e.pointerId); drag(e); };
+    strip.onpointermove = e => { if (strip.hasPointerCapture(e.pointerId)) drag(e); };
+    const done = () => screen.remove();
+    const screen = h('div', { className: 'coverscreen' },
+      h('div', { className: 'chead' }, btn('إلغاء', done), h('b', { textContent: 'اختر الغلاف' }), btn('حفظ', () => { custom = null; shown.hidden = true; view.hidden = false; view.currentTime = at; done(); })),
+      big, strip, btn('🖼 رفع من المعرض', () => { done(); own.click(); }));
+    document.body.append(screen);
+    // لقطات الشريط من نسخة ثانية للفيديو
+    const src = h('video', { src: url, muted: true, preload: 'auto' });
+    const seek = t => new Promise(r => { src.onseeked = r; src.currentTime = t; });
+    src.onloadeddata = async () => {
+      src.onloadeddata = null; place();
+      if (!Number.isFinite(src.duration)) await seek(1e7);
+      for (let k = 0; k < 8 && screen.isConnected; k++) {
+        await seek(total() * (k + .5) / 8);
+        const c = h('canvas', { width: 90, height: 160 }), w = Math.max(90 / src.videoWidth, 160 / src.videoHeight);
+        c.getContext('2d').drawImage(src, (90 - src.videoWidth * w) / 2, (160 - src.videoHeight * w) / 2, src.videoWidth * w, src.videoHeight * w);
+        frames.append(c);
+      }
+    };
+  }
+  if (video) {
+    const ready = () => { if (Number.isFinite(view.duration)) { slider.max = view.duration; if (view.currentTime > view.duration - .1) view.currentTime = 0; } };
+    view.onloadedmetadata = () => { if (Number.isFinite(view.duration)) ready(); else view.currentTime = 1e7; }; // تسجيلات الكاميرا لا تعرف مدتها
+    view.ondurationchange = ready;
+  }
+  const coverImage = async () => {
+    if (custom) return custom;
+    const c = h('canvas', { width: view.videoWidth, height: view.videoHeight }), g = c.getContext('2d');
+    g.filter = FILTERS[f][1]; g.drawImage(view, 0, 0);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+    return blob && new File([blob], 'cover.jpg', { type: 'image/jpeg' });
+  };
+  const baked = async () => {
+    if (video || !f) return file;
+    const img = await createImageBitmap(file), c = h('canvas', { width: img.width, height: img.height }), g = c.getContext('2d');
+    g.filter = FILTERS[f][1]; g.drawImage(img, 0, 0);
+    return new File([await new Promise(r => c.toBlob(r, 'image/jpeg', .9))], 'post.jpg', { type: 'image/jpeg' });
+  };
+  const go = btn('⬆ نشر', async () => {
+    if (!picker.valid()) return say('العدد من 10 إلى 100000');
+    go.disabled = true;
+    try {
+      const m = await up(await baked()), views = picker.get(), plain = m.url;
+      if (video) { const img = await coverImage(); if (img) m.url += '#cover=' + encodeURIComponent((await up(img)).url); }
+      const on = Object.fromEntries(Object.entries(flags).filter(([k, i]) => k !== 'story' && i.checked).map(([k]) => [k, true]));
+      const made = ok(await sb.from('posts').insert({ ...m, ...on, video, caption: text.value.trim() || null }).select().single());
+      // بدون path حتى لا يُحذف ملف المنشور عند حذف القصة
+      if (flags.story.checked) ok(await sb.from('stories').insert({ url: plain, video, body: null, meta: { items: [], lines: [], f, bg: 0, frame: 0, mirror, zoom: [1, 0, 0] } }));
+      const paid = !views || (await sb.rpc('fon_boost', { post: made.id, views })).data;
+      await draftStore('delete').catch(() => {});
+      close(); await feed(); say(paid ? 'تم النشر' : 'تم النشر دون ترويج: رصيدك غير كاف');
+    } finally { go.disabled = false; }
+  });
+  go.className = 'pgo';
+  const keepDraft = btn('مسودة', async () => {
+    try { await draftStore('put', { file, video, mirror, f, caption: text.value }); close(); feed(); say('تم حفظ المسودة'); }
+    catch { say('تعذر حفظ المسودة'); }
+  });
+  keepDraft.className = 'pdraft';
+  const tag = c => { const b = btn(c, () => add(c)); b.className = 'ptag'; return b; };
+  const edit = btn('تعديل كقصة', () => { close(); editStory({ file, video, mirror, f }); }); edit.className = 'ptag';
+  const page = h('div', { className: 'pubpage' },
+    h('div', { className: 'phead' }, ib('back', 'رجوع', () => { close(); camera(); }), h('b', { textContent: 'منشور جديد' }), edit),
+    h('div', { className: 'pbody' }, h('div', { className: 'cover', onclick: () => video && pickCover() }, view, shown, video && h('span', { textContent: 'الغلاف' })),
+      own,
+      text,
+      h('div', { className: 'ptags' }, tag('#'), tag('@')),
+      sw('story', 'أضف أيضاً إلى قصتك'),
+      fold('الخصوصية', sw('hide_views', 'إخفاء عدد المشاهدات'), sw('no_save', 'منع الحفظ'), sw('no_comments', 'إغلاق التعليقات')),
+      fold('الترويج', picker.el),
+      fold('المزيد', sw('ai', 'محتوى بالذكاء الاصطناعي'))),
+    h('div', { className: 'pfoot' }, keepDraft, go));
+  page.style.backgroundColor = getComputedStyle(document.body).backgroundColor;
+  document.body.append(page);
+}
+
+async function camera(facing = 'user', mode = 'photo') {
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: true }); }
-  catch { say('اسمح للتطبيق باستعمال الكاميرا والميكروفون'); return composeStory(); }
-  const mirror = facing === 'user';
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true }); }
+  catch { say('اسمح للتطبيق باستعمال الكاميرا والميكروفون'); return pickStory(); }
+  const mirror = facing === 'user', track = stream.getVideoTracks()[0];
   const live = h('video', { autoplay: true, muted: true, playsInline: true });
   live.srcObject = stream;
   if (mirror) live.style.transform = 'scaleX(-1)';
-  let rec = null, hold = 0, limit = 0, cancelled = false;
-  const close = () => { cancelled = true; clearTimeout(hold); clearTimeout(limit); if (rec?.state === 'recording') rec.stop(); stream.getTracks().forEach(t => t.stop()); box.remove(); };
-  const next = o => { close(); editStory(o); };
+  let rec = null, limit = 0, tick = 0, cancelled = false, f = 0, wait = 0, torch = false;
+  const stopRec = () => { clearTimeout(limit); if (rec?.state === 'recording') rec.stop(); };
+  const close = () => { cancelled = true; clearInterval(tick); stopRec(); stream.getTracks().forEach(t => t.stop()); box.remove(); };
+  const next = o => { close(); publishPage({ ...o, f }); };
   const shot = () => {
     if (!live.videoWidth) return;
     const c = h('canvas', { width: live.videoWidth, height: live.videoHeight }), g = c.getContext('2d');
@@ -306,7 +435,7 @@ async function camera(facing = 'user') {
   };
   const record = () => {
     const parts = [];
-    rec = new MediaRecorder(stream);
+    rec = new MediaRecorder(stream, { videoBitsPerSecond: 2500000 });
     rec.ondataavailable = e => parts.push(e.data);
     rec.onstop = () => {
       if (cancelled) return;
@@ -314,17 +443,57 @@ async function camera(facing = 'user') {
       next({ file: new File(parts, 'story.' + (type.includes('mp4') ? 'mp4' : 'webm'), { type }), video: true, mirror });
     };
     rec.start(); shutter.classList.add('rec');
-    limit = setTimeout(() => rec.stop(), 15000);
+    limit = setTimeout(stopRec, Number(mode) * 1000);
   };
-  const shutter = h('button', { type: 'button', className: 'shutter', ariaLabel: 'تصوير' });
-  shutter.onpointerdown = e => { shutter.setPointerCapture(e.pointerId); hold = setTimeout(() => { hold = 0; record(); }, 350); };
-  shutter.onpointerup = () => { if (hold) { clearTimeout(hold); hold = 0; shot(); } else if (rec?.state === 'recording') rec.stop(); };
-  shutter.onpointercancel = () => { clearTimeout(hold); hold = 0; if (rec?.state === 'recording') rec.stop(); };
-  shutter.oncontextmenu = e => e.preventDefault();
+  const count = h('div', { className: 'count' });
+  const fire = () => mode === 'photo' ? shot() : record();
+  const press = () => {
+    if (rec?.state === 'recording') return stopRec();
+    clearInterval(tick); count.textContent = '';
+    if (!wait) return fire();
+    let n = wait; count.textContent = n;
+    tick = setInterval(() => { if (--n) count.textContent = n; else { clearInterval(tick); count.textContent = ''; fire(); } }, 1000);
+  };
+  const shutter = h('button', { type: 'button', className: 'shutter', ariaLabel: 'تصوير', onclick: press });
+  const ico = d => { const i = h('i'); i.innerHTML = `<svg viewBox="0 0 24 24">${d}</svg>`; return i; };
+  const tool = (d, label, run) => { const b = h('button', { type: 'button', className: 'tool' }, ico(d), h('small', { textContent: label })); b.onclick = () => run(b.lastChild, b); return b; };
+  const strip = h('div', { className: 'fstrip', hidden: true }, ...FILTERS.map(([name, css], k) => {
+    const b = h('button', { type: 'button', textContent: name, className: k ? '' : 'on', onclick: () => { f = k; live.style.filter = css; [...strip.children].forEach(c => c.classList.toggle('on', c === b)); } });
+    return b;
+  }));
+  const modes = h('div', { className: 'modes' }, ...[['60', '60 ث'], ['15', '15 ث'], ['photo', 'صورة'], ['text', 'نص']].map(([id, label]) => {
+    const b = h('button', { type: 'button', textContent: label, className: id === mode ? 'on' : '', onclick: () => {
+      if (rec?.state === 'recording') return;
+      if (id === 'text') { close(); return editStory({}); }
+      mode = id; [...modes.children].forEach(c => c.classList.toggle('on', c === b));
+    } });
+    return b;
+  }));
+  const pickFile = file => { if (file.size > 50e6) return say('الملف أكبر من 50 ميغا'); next({ file, video: file.type.startsWith('video') }); };
+  const photo = picker_('image/*', pickFile), clip = picker_('video/*', pickFile);
   const box = overlay(
-    h('div', { className: 'stage' }, live),
-    h('div', { className: 'camtop' }, round('إغلاق', '✕', () => { close(); composeStory(); }), round('قلب الكاميرا', '🔄', () => { close(); camera(mirror ? 'environment' : 'user'); })),
-    h('div', { className: 'cambar' }, shutter, h('small', { textContent: 'اضغط للصورة، واستمر بالضغط للفيديو' })));
+    h('div', { className: 'stage' }, live), count,
+    h('div', { className: 'camtop' }, Object.assign(tool('<path d="M6 6l12 12M18 6L6 18"/>', '', () => { close(); feed(); }), { ariaLabel: 'إغلاق' })),
+    h('div', { className: 'rail' },
+      tool('<path d="M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2M20 3v5h-5M4 21v-5h5"/>', 'قلب', () => { close(); camera(mirror ? 'environment' : 'user', mode); }),
+      tool('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', 'فلاش', async (t, b) => {
+        try { if (!track.getCapabilities?.().torch) throw 0; await track.applyConstraints({ advanced: [{ torch: !torch }] }); torch = !torch; b.classList.toggle('on', torch); }
+        catch { say('الفلاش غير متاح لهذه الكاميرا'); }
+      }),
+      tool('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', 'مؤقت', t => { wait = wait === 0 ? 3 : wait === 3 ? 10 : 0; t.textContent = wait ? wait + ' ث' : 'مؤقت'; }),
+      tool('<circle cx="12" cy="9" r="6"/><circle cx="8" cy="15" r="6"/><circle cx="16" cy="15" r="6"/>', 'فلاتر', () => { strip.hidden = !strip.hidden; })),
+    h('div', { className: 'cambar tt' }, strip, modes, shutter,
+      h('div', { className: 'under' },
+        tool('<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>', 'صورة', () => photo.click()),
+        tool('<rect x="3" y="5" width="18" height="14" rx="5"/><path d="M10 9.5l5 2.5-5 2.5z"/>', 'فيديو', () => clip.click()),
+        tool('<path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.500l4 4"/>', 'منشور', () => { close(); compose(); }),
+        tool('<path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6"/>', 'المسودة', async () => {
+          const d = await draftStore('get').catch(() => null);
+          if (!d) return say('لا توجد مسودة');
+          close(); publishPage(d);
+        }))),
+    photo, clip);
+  box.classList.add('ttcam');
 }
 
 // ===== 3) التعديل =====
@@ -335,8 +504,8 @@ function iconBtn(label, icon, run) {
   b.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[icon]}</svg>`;
   return b;
 }
-function editStory({ file = null, video = false, mirror = false }) {
-  const meta = { items: [], lines: [], f: 0, bg: 0, frame: 0, mirror, zoom: [1, 0, 0] };
+function editStory({ file = null, video = false, mirror = false, f = 0 }) {
+  const meta = { items: [], lines: [], f, bg: 0, frame: 0, mirror, zoom: [1, 0, 0] };
   const url = file && URL.createObjectURL(file);
   const s = stage(url, video, meta);
   if (video) s.media.loop = true;
