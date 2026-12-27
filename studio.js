@@ -603,7 +603,7 @@ async function studio() {
     const change = prev > 0 ? `${now >= prev ? '▲' : '▼'} ${Math.round(Math.abs(now - prev) / prev * 100)}% · ` : '';
     return h('div', {}, h('span', { textContent: label }), h('b', { dir: 'ltr', textContent: (sign && now > 0 ? '+' : '') + nf(now) }), h('small', { textContent: change + L('7 أيام') }));
   };
-  show(h('div', { className: 'page' }, topBar('Lovia Studio', () => profile()),
+  show(h('div', { className: 'page' }, topBar('استوديو Lovia', () => profile()),
     h('div', { className: 'tabs' }, h('button', { type: 'button', className: 'ib on', textContent: 'المنشورات' })),
     h('button', { type: 'button', className: 'card an', onclick: pickPost },
       h('div', { className: 'anh' }, h('b', { textContent: 'البيانات التحليلية' }), h('span', { textContent: '‹' })),

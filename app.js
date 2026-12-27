@@ -1066,7 +1066,7 @@ async function profile(u = me, src = 'profile') {
   const stat = (n, t) => h('div', {}, h('b', { textContent: n }), h('small', { textContent: t }));
 
   let actions;
-  if (own) actions = [btn('تعديل الملف', editProfile), btn('🎬 Lovia Studio', studio)];
+  if (own) actions = [btn('تعديل الملف', editProfile), btn('🎬 استوديو Lovia', studio)];
   else {
     const ask = { requester: me.id, target: u.id };
     const asked = locked && ok(await sb.from('follow_requests').select().match(ask)).length;
@@ -1140,7 +1140,7 @@ function editProfile() {
       ok(await sb.from('profiles').update(v).eq('id', me.id)); Object.assign(me, v); profile();
     } finally { done.disabled = false; }
   } }, topBar('تعديل الملف', () => profile()), face, change('تغيير الصورة', avatar), change('تغيير الخلفية', wall),
-    h('small', { textContent: `تغيير الاسم يكلف ${cut(100)} FON` }), h('label', {}, 'الاسم', name), h('label', {}, 'اسم المستخدم', user), h('label', {}, 'النبذة', bio), done, avatar, wall));
+    h('small', { textContent: `${L('تغيير الاسم يكلف')} ${cut(100)} FON` }), h('label', {}, 'الاسم', name), h('label', {}, 'اسم المستخدم', user), h('label', {}, 'النبذة', bio), done, avatar, wall));
 }
 
 const THEMES = [['light', 'صباحي', '☀️', 0], ['dark', 'ليلي', '🌙', 0], ['nature', 'الطبيعة', '🌿', 250], ['ocean', 'المحيط', '🌊', 250], ['love', 'الحب', '❤️', 250]];
