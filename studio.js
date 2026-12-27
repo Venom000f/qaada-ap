@@ -461,7 +461,7 @@ async function camera(facing = 'user', mode = 'photo') {
     const b = h('button', { type: 'button', textContent: name, className: k ? '' : 'on', onclick: () => { f = k; live.style.filter = css; [...strip.children].forEach(c => c.classList.toggle('on', c === b)); } });
     return b;
   }));
-  const modes = h('div', { className: 'modes' }, ...[['60', '60 ث'], ['15', '15 ث'], ['photo', 'صورة'], ['text', 'نص']].map(([id, label]) => {
+  const modes = h('div', { className: 'modes' }, ...[['60', '60s'], ['15', '15s'], ['photo', 'صورة'], ['text', 'نص']].map(([id, label]) => {
     const b = h('button', { type: 'button', textContent: label, className: id === mode ? 'on' : '', onclick: () => {
       if (rec?.state === 'recording') return;
       if (id === 'text') { close(); return editStory({}); }
@@ -480,7 +480,7 @@ async function camera(facing = 'user', mode = 'photo') {
         try { if (!track.getCapabilities?.().torch) throw 0; await track.applyConstraints({ advanced: [{ torch: !torch }] }); torch = !torch; b.classList.toggle('on', torch); }
         catch { say('الفلاش غير متاح لهذه الكاميرا'); }
       }),
-      tool('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', 'مؤقت', t => { wait = wait === 0 ? 3 : wait === 3 ? 10 : 0; t.textContent = wait ? wait + ' ث' : 'مؤقت'; }),
+      tool('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', 'مؤقت', (t, b) => { wait = wait === 0 ? 3 : wait === 3 ? 10 : 0; t.textContent = wait ? wait + 's' : ''; b.classList.toggle('on', !!wait); }),
       tool('<circle cx="12" cy="9" r="6"/><circle cx="8" cy="15" r="6"/><circle cx="16" cy="15" r="6"/>', 'فلاتر', () => { strip.hidden = !strip.hidden; })),
     h('div', { className: 'cambar tt' }, strip, modes, shutter,
       h('div', { className: 'under' },
