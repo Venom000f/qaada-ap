@@ -282,6 +282,9 @@ input.vsize{position:absolute;left:0;top:32%;width:180px;rotate:-90deg;translate
 .ttcam .modes button,.ttcam .fstrip button{padding:4px 11px;font-size:.8rem;text-shadow:0 1px 3px #000}.ttcam .fstrip button{background:#0004}.ttcam .modes button.on,.ttcam .fstrip button.on{background:#fff;text-shadow:none}
 .ttcam button.shutter{width:68px;height:68px}.ttcam .cambar.tt{gap:10px}
 .ttcam .rail .tool.on small{display:block}
+/* زرا الملف الشخصي: أقصر وأهدأ، بنفس العرض */
+.profile .acts>button{height:40px;min-height:0;padding:0 10px;border-radius:12px;font-size:.9rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:none}
+.profile .acts>button:nth-child(n+2){background:color-mix(in srgb,var(--p) 60%,transparent);color:var(--ink);border:1px solid #8886}
 </style></head><body>
 <div id="view"></div><nav id="nav" hidden></nav><div id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
