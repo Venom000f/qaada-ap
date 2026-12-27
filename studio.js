@@ -507,7 +507,7 @@ function editStory({ file = null, video = false, mirror = false }) {
     if ((past.length || music) && !confirm('تجاهل التعديلات؟')) return;
     close(); composeStory();
   };
-  const send = btn('قصتك ➤', async () => {
+  const send = btn('نشر ➤', async () => {
     if (!file && !music && !meta.items.length && !meta.lines.length) return say('أضف صورة أو اكتب شيئاً');
     send.disabled = true;
     try {
