@@ -56,7 +56,7 @@ async function loadStars() {
   const { data } = await sb.from('fon_verified').select('user_id,num,at');
   if (data) stars = new Map(data.map(v => [v.user_id, v]));
 }
-async function verifyPage() {
+async function verifyCard() {
   await loadStars();
   const balance = ok(await sb.rpc('fon_balance'));
   const mine = stars.get(me.id), days = starDays(me.id);
@@ -66,17 +66,20 @@ async function verifyPage() {
     if (!confirm(`توثيق الحساب بـ ${VERIFY_PRICE} FON؟`)) return;
     buy.disabled = true;
     try {
-      if (ok(await sb.rpc('fon_verify'))) { await verifyPage(); say('تم توثيق حسابك'); } else say('رصيدك غير كاف');
+      if (ok(await sb.rpc('fon_verify'))) { await studio(); say('تم توثيق حسابك'); } else say('رصيدك غير كاف');
     } finally { buy.disabled = false; }
   });
   buy.dir = 'ltr';
-  show(h('div', { className: 'page' }, topBar('توثيق الحساب', () => profile()),
+  const shop = [['لون المحيط', 250], ['خلفية الفضاء', 150], ['اسم العلاقة', 250]];
+  return [
     h('div', { className: 'card verify' },
       h('div', { className: 'vhead' }, h('b', {}, 'توثيق الحساب ', vstar()), h('small', { textContent: mine ? 'حسابك موثق' : 'دفعة واحدة' })),
       ...perks.map(([i, t, limited]) => h('div', { className: 'perk' }, h('span', { textContent: i }), h('span', { textContent: t }),
         limited && h('em', { textContent: !mine ? '30 يوم' : days ? `باقي ${days} يوم` : 'انتهت' }))),
       mine ? h('b', { className: 'gold vnum', dir: 'ltr', textContent: '#' + mine.num }) : buy),
-    !mine && h('small', { textContent: `${L('رصيدك')}: ${balance} FON` })));
+    mine && days > 0 && h('div', { className: 'card perks' }, h('b', { textContent: 'المتجر بعد الخصم' }), ...shop.map(([n, p]) => h('div', { className: 'srow' }, h('span', { textContent: n }), h('span', {}, h('s', { textContent: p }), ' ', h('b', { textContent: `${Math.round(p * 7 / 10)} FON` }))))),
+    !mine && h('small', { textContent: `${L('رصيدك')}: ${balance} FON` })
+  ].filter(Boolean);
 }
 let sb, me, chat = null, chatUser = null;
 
@@ -205,6 +208,7 @@ async function cards(list) {
 const watch = new IntersectionObserver(list => list.forEach(async e => {
   if (!e.isIntersecting) return;
   watch.unobserve(e.target);
+  track(e.target.post, 'view', e.target.from);
   const { data } = await sb.rpc('see_posts', { ids: [e.target.post] });
   if (data?.[0]) e.target.views.textContent = `${data[0].views} ${L('مشاهدة')}`;
 }), { threshold: .5 });
@@ -253,7 +257,8 @@ function followButton(u, followed) {
 function post(p, likes, total, saved, followed) {
   const u = { ...p.profiles, id: p.user_id };
   if (u.id === me.id) u.avatar = me.avatar;
-  const open = () => profile(u);
+  const from = hotIds.has(p.id) ? 'promo' : viewFrom;
+  const open = () => { track(p.id, 'visit', from); profile(u); };
   const avatar = pic(u.avatar); avatar.onclick = open;
   let m = null;
   if (p.url) {
@@ -275,8 +280,8 @@ function post(p, likes, total, saved, followed) {
   el.append(avatar, h('div', { className: 'body' },
     h('header', {}, named(h('b', { textContent: u.username, onclick: open }), u.id), ...[followButton(u, followed)].filter(Boolean), h('small', { textContent: ago(p.created_at) }), p.ai && h('small', { className: 'ai', textContent: '🤖 ذكاء اصطناعي' }), h('span', { className: 'grow' }), ...[del].filter(Boolean)),
     ...[p.caption && h('p', { dir: 'auto', textContent: p.caption }), m].filter(Boolean),
-    h('footer', {}, toggle('post_likes', p, likes.some(x => x.user_id === me.id), likes.length), !p.no_comments && talk, (own || !p.no_save) && toggle('saved_posts', p, saved), ...[p.user_id === me.id && Object.assign(btn('ترويج', () => boost(p.id)), { className: 'mini' })].filter(Boolean), h('span', { className: 'grow' }), views)));
-  el.post = p.id; el.views = p.hide_views && !own ? h('small') : views; watch.observe(el);
+    h('footer', {}, toggle('post_likes', p, likes.some(x => x.user_id === me.id), likes.length), !p.no_comments && talk, (own || !p.no_save) && toggle('saved_posts', p, saved), ib('send', 'مشاركة', () => sharePost(p)), ...[p.user_id === me.id && Object.assign(btn('ترويج', () => boost(p.id)), { className: 'mini' })].filter(Boolean), h('span', { className: 'grow' }), views)));
+  el.post = p.id; el.from = from; el.views = p.hide_views && !own ? h('small') : views; watch.observe(el);
   return el;
 }
 
@@ -284,19 +289,22 @@ function post(p, likes, total, saved, followed) {
 const short = n => n >= 1e6 ? Math.floor(n / 1e5) / 10 + 'M' : n >= 1e3 ? Math.floor(n / 100) / 10 + 'K' : String(n);
 const POSTS = '*,profiles!user_id(username,avatar)';
 async function feed() {
-  tab(0);
+  tab(0); viewFrom = 'home';
   let list = ok(await sb.from('posts').select(POSTS).is('highlight', null).order('created_at', { ascending: false }).limit(30));
   await loadStars();
-  // منشور الموثق يُحسب أحدث بنسبة 5%
-  const age = p => (Date.now() - new Date(p.created_at)) * (stars.has(p.user_id) ? .95 : 1);
-  list.sort((a, b) => age(a) - age(b));
   const hot = (await sb.rpc('fon_boosted')).data || [];
+  hotIds = new Set(hot);
   if (hot.length) {
     const top = ok(await sb.from('posts').select(POSTS).in('id', hot));
     list = [...top, ...list.filter(p => !hot.includes(p.id))];
   }
+  // 5%: منشور من كل 20 لحساب موثق
+  if (stars.size) {
+    const vip = (await sb.from('posts').select(POSTS).is('highlight', null).in('user_id', [...stars.keys()]).order('created_at', { ascending: false }).limit(2)).data || [];
+    vip.forEach((p, i) => { list = list.filter(x => x.id !== p.id); list.splice(i * 20 + 4, 0, p); });
+  }
   const ask = h('div', { className: 'ask', onclick: compose }, pic(me.avatar), h('span', { textContent: 'ما الجديد؟' }));
-  show(h('div', { className: 'threads' }, h('h1', { textContent: 'Lovia' }), ask, ...await cards(list), !list.length && h('p', { className: 'page', textContent: 'لا توجد منشورات بعد' })));
+  show(h('div', { className: 'threads' }, h('h1', { textContent: 'Lovia' }), storiesRow(), ask, ...await cards(list), !list.length && h('p', { className: 'page', textContent: 'لا توجد منشورات بعد' })));
 }
 
 // نفس حساب السعر الموجود في دالة fon_boost بالسيرفر
@@ -351,7 +359,7 @@ function compose() {
   const check = () => go.disabled = !chosen && !text.value.trim();
   text.oninput = check; check();
   show(h('div', { className: 'threads' },
-    h('div', { className: 'top' }, ib('back', 'رجوع', feed), h('b', { textContent: 'منشور جديد' })),
+    h('div', { className: 'top' }, ib('back', 'رجوع', feed), h('b', { textContent: 'منشور جديد' })), composeTabs(false),
     h('article', {}, pic(me.avatar), h('div', { className: 'body' }, h('b', { textContent: me.username }), text, preview, ib('photo', 'إضافة صورة أو فيديو', () => file.click()))),
     h('div', { className: 'setup' }, h('h2', { textContent: 'إعدادات المنشور' }), options,
       h('h2', { textContent: 'اشترِ مشاهدات' }), balance, pick.el, go), file));
@@ -386,7 +394,7 @@ async function search() {
       users = [...found30, ...users.filter(u => !found30.some(x => x.id === u.id))];
     }
     if (mine !== last) return;
-    found.replaceChildren(...users.map(u => tapRow(u, profile, action(u, rows, search))));
+    found.replaceChildren(...users.map(u => tapRow(u, x => profile(x, 'search'), action(u, rows, search))));
     if (!users.length) found.append(h('p', { textContent: 'لا يوجد حساب بهذا الاسم' }));
   };
   const q = h('input', { type: 'search', placeholder: 'ابحث', oninput: run });
@@ -1029,7 +1037,7 @@ async function wallet() {
 const topBar = (title, back, end) => h('div', { className: 'top' }, back && ib('back', 'رجوع', back), h('b', { textContent: title }), h('span', { className: 'grow' }), end);
 const photoOf = p => p.video ? h('video', { src: p.url, muted: true, preload: 'metadata' }) : p.url ? h('img', { src: p.url, alt: '' }) : h('span', { dir: 'auto', textContent: p.caption });
 
-async function profile(u = me) {
+async function profile(u = me, src = 'profile') {
   const own = u.id === me.id;
   chat = null; nav.hidden = false; tab(own ? 4 : -1);
   const count = async col => (await sb.from('follows').select('*', { count: 'exact', head: true }).eq(col, u.id)).count || 0;
@@ -1046,7 +1054,8 @@ async function profile(u = me) {
   const shared = !own && !locked && full.show_fon ? (await sb.rpc('fon_public', { who: u.id })).data : null;
   const fon = own ? h('button', { type: 'button', className: 'fon', onclick: wallet }, coin(), `${short(ok(await sb.rpc('fon_balance')))} FON`)
     : shared != null && h('div', { className: 'fon' }, coin(), `${short(shared)} FON`);
-  const open = async list => show(h('div', { className: 'threads' }, topBar('المنشورات', () => profile(u)), ...await cards(list)));
+  const from = src;
+  const open = async (list, src = 'profile') => { viewFrom = src === 'profile' && from === 'search' ? 'search' : src; show(h('div', { className: 'threads' }, topBar('المنشورات', () => profile(u)), ...await cards(list))); };
   const cover = h('div', { className: 'banner' });
   // صورة الخلفية تظهر كاملة
   if (!own && full.hide_avatar) cover.style.background = '#fff';
@@ -1057,7 +1066,7 @@ async function profile(u = me) {
   const stat = (n, t) => h('div', {}, h('b', { textContent: n }), h('small', { textContent: t }));
 
   let actions;
-  if (own) actions = [btn('تعديل الملف', editProfile), btn('توثيق الحساب ★', verifyPage)];
+  if (own) actions = [btn('تعديل الملف', editProfile), btn('🎬 Lovia Studio', studio)];
   else {
     const ask = { requester: me.id, target: u.id };
     const asked = locked && ok(await sb.from('follow_requests').select().match(ask)).length;
@@ -1089,7 +1098,7 @@ async function profile(u = me) {
   const grid = h('div', { className: 'grid' });
   const fill = (list, b) => {
     [...tabs.children].forEach(x => x.classList.toggle('on', x === b));
-    grid.replaceChildren(...list.map(p => h('button', { type: 'button', onclick: () => open([p]) }, photoOf(p))));
+    grid.replaceChildren(...list.map(p => h('button', { type: 'button', onclick: () => open([p], b === saved ? 'saved' : 'profile') }, photoOf(p))));
     if (!list.length) grid.append(h('p', { textContent: 'لا توجد منشورات بعد' }));
   };
   const first = ib('grid', 'المنشورات', () => fill(posts, first));
@@ -1258,7 +1267,10 @@ async function start() {
     keep('me', me);
   }
   await loadStars().catch(() => {});
-  paint(); drawNav(); nav.hidden = false; navBadge(); if (!document.documentElement.classList.contains('bubble')) feed();
+  paint(); drawNav(); nav.hidden = false; navBadge(); if (!document.documentElement.classList.contains('bubble')) {
+    const shared = Number(new URLSearchParams(location.search).get('post'));
+    shared ? openShared(shared) : feed();
+  }
   sb.realtime.setAuth(session.access_token);
   sb.channel('call-' + me.id).on('broadcast', { event: 'sig' }, onSignal).subscribe();
   sb.channel('m').on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, p => {
