@@ -403,7 +403,7 @@ async function search() {
 }
 
 const GONE = 'تم حذف هذه الرسالة';
-const preview = body => body === '::del::' ? L(GONE) : body.startsWith('::img::') ? '📷 صورة' : body.startsWith('::aud::') ? '🎤 رسالة صوتية' : body;
+const preview = body => body === '::del::' ? L(GONE) : body.startsWith('::img::') ? '📷 صورة' : body.startsWith('::aud::') ? '🎤 رسالة صوتية' : body.startsWith('::sty::') ? '📖 قصة' : body;
 // إعدادات خاصة بكل صديق، محفوظة في هذا الجهاز فقط
 const RELS = { love: ['❤️', 'حبيبي'], spouse: ['💍', 'زوجي / زوجتي'], mom: ['👩', 'أمي'], dad: ['👨', 'أبي'], bro: ['🤝', 'أخ / أخت'], best: ['⭐', 'أعز الأصدقاء'], close: ['💛', 'مقرّب'], friend: ['🙂', 'صديق'], known: ['👋', 'من معارفي'], stranger: ['❔', 'غريب'] };
 const COLORS = ['', '#0f6b5c', '#7b4dd6', '#d6336c', '#d9480f', '#1c6fd1', '#495057'];
@@ -753,6 +753,7 @@ function bubble(m, reacts = [], all = []) {
       onpointerdown: e => { at = Date.now(); sx = e.clientX; sy = e.clientY; },
       onclick: e => { if (Date.now() - at < 450 && Math.hypot(e.clientX - sx, e.clientY - sy) < 10) viewImage(url); } }));
   }
+  else if (kind === '::sty::') p.append(storyCard(url));
   else if (kind === '::aud::' && safe) p.append(h('audio', { src: url, controls: true, preload: 'metadata' }));
   else p.textContent = m.body;
   if (m.created_at) p.append(h('time', { textContent: new Date(m.created_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) }));
@@ -881,7 +882,7 @@ function messageMenu(m, reacts) {
   });
   sheet.append(box); document.body.append(sheet);
 }
-const msgText = m => m.body === '::del::' ? L(GONE) : m.body.startsWith('::img::') ? '📷' : m.body.startsWith('::aud::') ? '🎤' : m.body.slice(0, 80);
+const msgText = m => m.body === '::del::' ? L(GONE) : m.body.startsWith('::img::') ? '📷' : m.body.startsWith('::aud::') ? '🎤' : m.body.startsWith('::sty::') ? '📖' : m.body.slice(0, 80);
 // صورة مصغّرة للرسالة المردود عليها
 const quoteImg = m => {
   const url = m.body.slice(7);

@@ -33,12 +33,18 @@ function viewStories(list, i = 0) {
   const box = h('div', { className: 'story tall' });
   const leave = next => { clearTimeout(timer); box.remove(); next ? viewStories(list, i + 1) : feed(); };
   const bar = h('i'), mid = h('div', { className: 'mid', onclick: () => leave(true) });
-  const pause = () => { clearTimeout(timer); bar.style.animationPlayState = 'paused'; };
+  let left = secs * 1000, since = 0;
+  const pause = () => { clearTimeout(timer); if (since) { left -= Date.now() - since; since = 0; } bar.style.animationPlayState = 'paused'; };
+  const run = () => {
+    if (!box.isConnected || since) return;
+    since = Date.now(); timer = setTimeout(() => leave(true), Math.max(left, 300));
+    bar.style.animationPlayState = 'running'; view.media?.play?.()?.catch(() => {});
+  };
   const hold = e => { e.addEventListener('click', ev => { ev.stopPropagation(); if (!own) pause(); }); };
   const answer = async (k, v) => {
     const r = await sb.from('story_answers').insert({ story_id: s.id, k, v: String(v) });
     if (r.error) return say(r.error.code === '23505' ? 'أجبت من قبل' : r.error.message);
-    say('تم الإرسال');
+    say('تم الإرسال'); run();
   };
   const tally = async k => ((await sb.rpc('story_tally', { sid: s.id })).data || []).filter(x => x.k === k);
   const live = {
@@ -80,20 +86,19 @@ function viewStories(list, i = 0) {
   const el = (tag, className, onclick, ...c) => h(tag, { className, ...(onclick && { onclick }), ...(tag === 'button' && { type: 'button' }) }, ...c.filter(Boolean));
   const txt = (tag, textContent, className = '') => h(tag, { textContent, className });
   const foot = el('div', 'sfoot ig');
-  const stop = () => { clearTimeout(timer); bar.style.animationPlayState = 'paused'; view.media?.pause?.(); };
+  const stop = () => { pause(); view.media?.pause?.(); };
   let veil;
-  const shut = () => veil?.remove();
-  const sheet = (title, ...c) => { stop(); shut(); veil = el('div', 'veil', e => { if (e.target === veil) shut(); }, el('div', 'isheet', null, txt('h2', title), ...c)); box.append(veil); };
+  const shut = () => { veil?.remove(); veil = null; run(); };
+  const sheet = (title, ...c) => { stop(); veil?.remove(); veil = el('div', 'veil', e => { if (e.target === veil) shut(); }, el('div', 'isheet', null, txt('h2', title), ...c)); box.append(veil); };
   const item = (icon, text, run, cls = '') => el('button', 'irow ' + cls, run, svg(icon), txt('span', text, 't'));
   const person = (u, end) => el('div', 'irow', null, el('b', 'face', null, pic(u.avatar)), txt('span', u.username, 't'), end);
   const friends = async () => (await relations()).filter(r => r.accepted).map(r => r.a === me.id ? r.to : r.from);
   const msg = async (receiver, body) => ok(await sb.from('messages').insert({ receiver, body }));
-  const media = s.url ? (s.video ? s.url : '::img::' + s.url) : s.body;
-  const none = () => txt('p', T('لا يوجد أصدقاء بعد', 'Aucun ami'), 'empty');
+    const none = () => txt('p', T('لا يوجد أصدقاء بعد', 'Aucun ami'), 'empty');
   const sendTo = async (title, label, done, note) => {
     stop();
     const list = await friends();
-    const rows = list.map(u => { const b = el('button', 'pill', async () => { b.disabled = true; await msg(u.id, note); if (media) await msg(u.id, media); b.textContent = done; b.classList.add('done'); }); b.textContent = label; return person(u, b); });
+    const rows = list.map(u => { const b = el('button', 'pill', async () => { b.disabled = true; await msg(u.id, '::sty::' + s.id); await msg(u.id, note); b.textContent = done; b.classList.add('done'); }); b.textContent = label; return person(u, b); });
     const find = h('input', { type: 'search', placeholder: T('بحث', 'Rechercher'), oninput: () => rows.forEach((r, i) => r.hidden = !list[i].username.toLowerCase().includes(find.value.toLowerCase())) });
     sheet(title, find, ...(rows.length ? rows : [none()]));
   };
@@ -139,16 +144,16 @@ function viewStories(list, i = 0) {
       act('dots', T('المزيد', 'Plus'), more));
   } else {
     sb.from('story_views').insert({ story_id: s.id }).then(() => {});
-    const reply = h('input', { placeholder: T('قل شيئاً…', 'Envoyer un message…'), dir: 'auto', onfocus: stop });
+    const reply = h('input', { placeholder: T('قل شيئاً…', 'Envoyer un message…'), dir: 'auto', onfocus: stop, onblur: () => setTimeout(run, 400) });
     foot.append(reply, el('button', 'act', async () => { const v = reply.value.trim(); if (!v) return; await msg(s.user_id, '↩️ رد على قصتك: ' + v); reply.value = ''; say(T('تم الإرسال', 'Envoyé')); }, svg('send')));
   }
   const face = el('i', 'av', () => { if (own) { clearTimeout(timer); box.remove(); composeStory(); } }, pic(own ? me.avatar : s.profiles.avatar), own && txt('b', '+'));
-  box.append(h('div', { className: 'bar' }, bar),
+  box.append(h('div', { className: 'bar' }, ...list.map((_, j) => h('b', { className: j < i ? 'done' : '' }, j === i && bar))),
     h('div', { className: 'shead' }, face, h('b', { textContent: own ? L('قصتك') : s.profiles.username }), h('small', { textContent: ago(s.created_at) }), el('button', 'xbtn', () => leave(false), svg('x'))),
     mid, foot);
   document.body.append(box);
   keep('st-seen', [...seenStories().add(s.id)].slice(-300));
-  timer = setTimeout(() => leave(true), secs * 1000);
+  run();
 }
 const composeTabs = story => {
   const tab = (on, label, run) => { const b = btn(label, run); b.className = on ? 'ib on' : 'ib'; return b; };
@@ -220,6 +225,17 @@ function itemEl(it, live, k) {
 }
 const zoomCss = ([z, x, y] = [1, 0, 0], mirror) => `translate(${num(x, 0)}%, ${num(y, 0)}%) scale(${num(z, 1)})${mirror ? ' scaleX(-1)' : ''}`;
 const itemCss = z => `translate(-50%,-50%) scale(${num(z, 1)})`;
+function storyCard(id) {
+  const card = h('button', { type: 'button', className: 'stcard' });
+  sb.from('stories').select('*,profiles!user_id(username,avatar)').eq('id', id).maybeSingle().then(({ data }) => {
+    if (!data) return card.replaceChildren(h('small', { textContent: 'القصة لم تعد متاحة' }));
+    const view = stage(data.url, data.video, data.meta || {});
+    if (view.media && data.video) { view.media.autoplay = false; view.media.muted = true; view.media.preload = 'metadata'; }
+    card.replaceChildren(view.box, ...(data.body ? [h('p', { dir: 'auto', textContent: data.body })] : []), h('small', { textContent: '📖 ' + data.profiles.username }));
+    card.onclick = () => viewStories([data]);
+  });
+  return card;
+}
 function stage(url, video, meta = {}, live) {
   const box = h('div', { className: 'stage' });
   let media = null;
