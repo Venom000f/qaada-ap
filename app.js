@@ -8,6 +8,22 @@ try { lang = localStorage.getItem('lang') || 'ar'; } catch {}
 for (const [ar, fr, en, es] of [['ابحث عن محادثة', 'Chercher une discussion', 'Search chats', 'Buscar chat'], ['الكل', 'Tout', 'All', 'Todo'], ['غير مقروءة', 'Non lus', 'Unread', 'No leídos'], ['المفضلة', 'Favoris', 'Favorites', 'Favoritos'], ['أمس', 'Hier', 'Yesterday', 'Ayer'], ['لا توجد محادثات هنا', 'Aucune discussion', 'No chats here', 'No hay chats']]) {
   FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es;
 }
+for (const [ar, fr, en, es] of [
+  ['إعدادات الخصوصية', 'Confidentialité', 'Privacy settings', 'Privacidad'],
+  ['حساب خاص', 'Compte privé', 'Private account', 'Cuenta privada'],
+  ['فقط من تقبلهم يشوفون منشوراتك', 'Seuls les abonnés acceptés voient vos publications', 'Only approved followers see your posts', 'Solo quienes aceptes ven tus publicaciones'],
+  ['إخفاء الصورة الشخصية', 'Masquer la photo de profil', 'Hide profile photo', 'Ocultar foto de perfil'],
+  ['الناس تشوف صورة افتراضية وخلفية بيضاء', 'Les autres voient une photo par défaut et un fond blanc', 'Others see a default photo and a white cover', 'Los demás ven una foto genérica y fondo blanco'],
+  ['إظهار رصيدي للآخرين', 'Afficher mon solde', 'Show my balance', 'Mostrar mi saldo'],
+  ['الناس تشوف رصيد FON في ملفك', 'Les autres voient votre solde FON', 'Others see your FON balance', 'Los demás ven tu saldo FON'],
+  ['طلبات المتابعة', 'Demandes d’abonnement', 'Follow requests', 'Solicitudes de seguimiento'],
+  ['طلب متابعة', 'Demander à suivre', 'Request to follow', 'Solicitar seguir'],
+  ['تم إرسال الطلب', 'Demande envoyée', 'Request sent', 'Solicitud enviada'],
+  ['رفض', 'Refuser', 'Decline', 'Rechazar'],
+  ['هذا الحساب خاص', 'Ce compte est privé', 'This account is private', 'Esta cuenta es privada'],
+  ['تابع الحساب وانتظر القبول لتشوف المنشورات', 'Demandez à suivre pour voir les publications', 'Follow and wait for approval to see posts', 'Solicita seguir para ver las publicaciones']]) {
+  FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es;
+}
 const L = t => DICT[lang]?.[t] || t;
 function setDir() { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }
 setDir();
@@ -21,7 +37,8 @@ const ok = r => { if (r.error) { say(r.error.code === '23505' ? 'موجود مس
 const show = (...c) => view.replaceChildren(...c);
 const tab = i => [...nav.children].forEach((b, j) => b.classList.toggle('on', i === j));
 const btn = (textContent, onclick) => h('button', { type: 'button', textContent, onclick });
-const pic = u => u ? h('img', { src: u, className: 'av', alt: '' }) : h('span', { className: 'av', textContent: '👤' });
+const NOPIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#1877ff"/><circle cx="50" cy="39" r="17" fill="#fff"/><path d="M19 79c2-17 15-21 31-21s29 4 31 21c-9 7-53 7-62 0z" fill="#fff"/></svg>');
+const pic = u => h('img', { src: u || NOPIC, className: 'av', alt: '' });
 const row = (u, ...x) => h('div', { className: 'row' }, pic(u.avatar), h('b', { textContent: u.username }), ...x);
 let sb, me, chat = null, chatUser = null;
 
@@ -63,6 +80,7 @@ function setup(id) {
 
 const seen = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? x.target.play().catch(() => {}) : x.target.pause()), { threshold: .6 });
 const P = {
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 018 0v4',
   gear: 'M10 2h4l.5 3 2 1.200 2.900-1.100 2 3.500-2.400 2v2.800l2.400 2-2 3.500-2.900-1.100-2 1.200-.5 3h-4l-.5-3-2-1.200-2.900 1.100-2-3.500 2.400-2v-2.800l-2.400-2 2-3.500 2.900 1.100 2-1.200zM12 9a3 3 0 100 6 3 3 0 000-6z',
   globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   palette: 'M12 3a9 9 0 100 18c2 0 2-1.500 1.500-2.500s0-2.500 1.500-2.500h2c2.500 0 4-1.500 4-4 0-5-4-9-9-9zM7.500 11h.01M10 7.500h.01M15 7.500h.01',
@@ -180,7 +198,12 @@ function followButton(u, followed) {
     const on = b.dataset.on === '1', key = { follower_id: me.id, following_id: u.id };
     b.disabled = true;
     try {
-      ok(on ? await sb.from('follows').delete().match(key) : await sb.from('follows').insert(key));
+      if (on) ok(await sb.from('follows').delete().match(key));
+      else {
+        const r = await sb.from('follows').insert(key);
+        if (r.error?.code === '42501') { ok(await sb.from('follow_requests').upsert({ requester: me.id, target: u.id }, { ignoreDuplicates: true })); return say('تم إرسال الطلب'); }
+        ok(r);
+      }
       document.querySelectorAll(`[data-follow="${u.id}"]`).forEach(x => mark(x, !on));
     } finally { b.disabled = false; }
   } });
@@ -191,6 +214,7 @@ function followButton(u, followed) {
 }
 function post(p, likes, total, saved, followed) {
   const u = { ...p.profiles, id: p.user_id };
+  if (u.id === me.id) u.avatar = me.avatar;
   const open = () => profile(u);
   const avatar = pic(u.avatar); avatar.onclick = open;
   let m = null;
@@ -966,12 +990,18 @@ async function profile(u = me) {
     sb.from('follows').select().match({ follower_id: me.id, following_id: u.id }).then(ok),
     own ? [] : relations()
   ]);
+  if (own) Object.assign(full, { avatar: me.avatar, wallpaper: me.wallpaper });
+  const locked = !own && full.is_private && !mine.length;
   const posts = all.filter(p => !p.highlight);
-  const fon = own && h('button', { type: 'button', className: 'fon', onclick: wallet }, coin(), `${short(ok(await sb.rpc('fon_balance')))} FON`);
+  const shared = !own && !locked && full.show_fon ? (await sb.rpc('fon_public', { who: u.id })).data : null;
+  const fon = own ? h('button', { type: 'button', className: 'fon', onclick: wallet }, coin(), `${short(ok(await sb.rpc('fon_balance')))} FON`)
+    : shared != null && h('div', { className: 'fon' }, coin(), `${short(shared)} FON`);
   const open = async list => show(h('div', { className: 'threads' }, topBar('المنشورات', () => profile(u)), ...await cards(list)));
   const cover = h('div', { className: 'banner' });
   // صورة الخلفية تظهر كاملة
-  if (full.wallpaper) cover.append(h('img', { src: full.wallpaper, alt: '' }));
+  if (!own && full.hide_avatar) cover.style.background = '#fff';
+  else if (locked) cover.style.background = 'var(--p)';
+  else if (full.wallpaper) cover.append(h('img', { src: full.wallpaper, alt: '' }));
   const corner = own ? ib('gear', 'الإعدادات', settings) : ib('back', 'رجوع', search);
   corner.classList.add('corner', own ? 'end' : 'start');
   const stat = (n, t) => h('div', {}, h('b', { textContent: n }), h('small', { textContent: t }));
@@ -979,9 +1009,15 @@ async function profile(u = me) {
   let actions;
   if (own) actions = [btn('تعديل الملف', editProfile)];
   else {
-    const follow = btn(mine.length ? 'إلغاء المتابعة' : 'متابعة', async () => {
+    const ask = { requester: me.id, target: u.id };
+    const asked = locked && ok(await sb.from('follow_requests').select().match(ask)).length;
+    const follow = btn(mine.length ? 'إلغاء المتابعة' : asked ? 'تم إرسال الطلب' : full.is_private ? 'طلب متابعة' : 'متابعة', async () => {
       const key = { follower_id: me.id, following_id: u.id };
-      ok(mine.length ? await sb.from('follows').delete().match(key) : await sb.from('follows').insert(key)); profile(u);
+      if (mine.length) ok(await sb.from('follows').delete().match(key));
+      else if (asked) ok(await sb.from('follow_requests').delete().match(ask));
+      else if (full.is_private) ok(await sb.from('follow_requests').insert(ask));
+      else ok(await sb.from('follows').insert(key));
+      profile(u);
     });
     const r = rows.find(x => x.a === u.id || x.b === u.id);
     actions = [follow, r?.accepted ? btn('رسالة', () => openChat(full)) : action(full, rows, () => profile(u))];
@@ -1017,11 +1053,11 @@ async function profile(u = me) {
   show(h('div', { className: 'profile' },
     cover, corner,
     h('div', { className: 'info' }, pic(full.avatar),
-      h('h2', { dir: 'auto', textContent: full.display_name || full.username }), h('div', { className: 'glass' }, badgeRow(full), fon,
-      full.bio && h('p', { dir: 'auto', textContent: full.bio }),
-      h('div', { className: 'stats' }, stat(posts.length, 'منشور'), stat(followers, 'متابِع'), stat(following, 'يتابع'))),
+      h('h2', { dir: 'auto', textContent: (full.display_name || full.username) + (full.is_private ? ' 🔒' : '') }), h('div', { className: 'glass' }, !locked && badgeRow(full), fon,
+      !locked && full.bio && h('p', { dir: 'auto', textContent: full.bio }),
+      h('div', { className: 'stats' }, !locked && stat(posts.length, 'منشور'), stat(followers, 'متابِع'), stat(following, 'يتابع'))),
       h('div', { className: 'acts' }, ...actions.filter(Boolean))),
-    highlights, tabs, grid));
+    ...(locked ? [h('div', { className: 'lock' }, h('span', { textContent: '🔒' }), h('b', { textContent: 'هذا الحساب خاص' }), h('small', { textContent: 'تابع الحساب وانتظر القبول لتشوف المنشورات' }))] : [highlights, tabs, grid])));
   fill(posts, first);
 }
 
@@ -1111,12 +1147,33 @@ function languagePage() {
     setDir(); drawNav(); tab(4); languagePage();
   } }, h('b', { textContent: name }), h('span', { className: 'grow' }), h('span', { textContent: lang === id ? '✓' : '' }))));
 }
+async function privacyPage() {
+  const reqs = ok(await sb.from('follow_requests').select('requester,user:profiles!follow_requests_requester_fkey(*)').eq('target', me.id));
+  const sw = (key, title, note) => h('label', { className: 'opt' }, h('b', {}, title, h('small', { className: 'note', textContent: note })),
+    h('input', { type: 'checkbox', className: 'sw', checked: !!me[key], onchange: async e => {
+      const box = e.target; box.disabled = true;
+      try {
+        ok(await sb.from('profiles').update({ [key]: box.checked }).eq('id', me.id));
+        me[key] = box.checked; keep('me', me);
+        if (key === 'is_private' && !box.checked) privacyPage();
+      } catch { box.checked = !box.checked; } finally { box.disabled = false; }
+    } }));
+  const ask = r => Object.assign(row(r.user,
+    btn('قبول', async () => { ok(await sb.rpc('accept_follow', { who: r.requester })); privacyPage(); }),
+    Object.assign(btn('رفض', async () => { ok(await sb.from('follow_requests').delete().match({ requester: r.requester, target: me.id })); privacyPage(); }), { className: 'alt' })), { className: 'row request' });
+  subPage('إعدادات الخصوصية', h('div', { className: 'card' },
+    sw('is_private', 'حساب خاص', 'فقط من تقبلهم يشوفون منشوراتك'),
+    sw('hide_avatar', 'إخفاء الصورة الشخصية', 'الناس تشوف صورة افتراضية وخلفية بيضاء'),
+    sw('show_fon', 'إظهار رصيدي للآخرين', 'الناس تشوف رصيد FON في ملفك')),
+    ...(reqs.length ? [h('h2', { textContent: 'طلبات المتابعة' }), ...reqs.map(ask)] : []));
+}
 function settings() {
   const nameOf = (items, key) => L(items.find(x => x[0] === (document.documentElement.dataset[key] || ''))?.[1] || '');
   show(h('div', { className: 'page' }, topBar('الإعدادات', () => profile()),
     h('div', { className: 'glass menu' }, item('globe', 'اللغة', NAMES[lang], languagePage),
     item('palette', 'لون التطبيق', nameOf(THEMES, 'theme'), () => storePage('لون التطبيق', THEMES, 'theme')),
     item('photo', 'خلفية التطبيق', nameOf(SKINS, 'skin'), () => storePage('خلفية التطبيق', SKINS, 'skin')),
+    item('lock', 'إعدادات الخصوصية', '', privacyPage),
     item('user', 'الشارات', '', badgesPage),
     item('ban', 'المحظورون', '', blockedPage),
     item('user', 'تعديل الملف', '', editProfile),
@@ -1133,7 +1190,14 @@ async function start() {
   nav.hidden = true;
   if (!session) return auth();
   // حسابي المحفوظ يظهر فوراً، ثم يتحدث في الخلفية
-  const fetchMe = () => sb.from('profiles').select().eq('id', session.user.id).maybeSingle();
+  const fetchMe = async () => {
+    const r = await sb.from('profiles').select().eq('id', session.user.id).maybeSingle();
+    if (r.data?.hide_avatar) {
+      const m = (await sb.from('hidden_media').select().maybeSingle()).data;
+      if (m) Object.assign(r.data, { avatar: m.avatar, wallpaper: m.wallpaper });
+    }
+    return r;
+  };
   const saved = kept('me');
   if (saved?.id === session.user.id) {
     me = saved;
