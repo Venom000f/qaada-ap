@@ -63,7 +63,7 @@ async function verifyCard() {
   const perks = [['★', 'نجمة زرقاء جنب اسمك'], ['🟡', 'اسمك باللون الذهبي'], ['🔎', 'تظهر أول نتائج البحث', true], ['🔢', 'رقم توثيق خاص بك'], ['🏷️', 'خصم 30% على مشتريات التطبيق', true], ['📈', 'منشوراتك تظهر أكثر بنسبة 5%']];
   const buy = btn(`${VERIFY_PRICE} FON`, async () => {
     if (balance < VERIFY_PRICE) return say('رصيدك غير كاف');
-    if (!confirm(`توثيق الحساب بـ ${VERIFY_PRICE} FON؟`)) return;
+    if (!confirm(`${L('توثيق الحساب')} (${VERIFY_PRICE} FON)`)) return;
     buy.disabled = true;
     try {
       if (ok(await sb.rpc('fon_verify'))) { await studio(); say('تم توثيق حسابك'); } else say('رصيدك غير كاف');
@@ -75,7 +75,7 @@ async function verifyCard() {
     h('div', { className: 'card verify' },
       h('div', { className: 'vhead' }, h('b', {}, 'توثيق الحساب ', vstar()), h('small', { textContent: mine ? 'حسابك موثق' : 'دفعة واحدة' })),
       ...perks.map(([i, t, limited]) => h('div', { className: 'perk' }, h('span', { textContent: i }), h('span', { textContent: t }),
-        limited && h('em', { textContent: !mine ? '30 يوم' : days ? `باقي ${days} يوم` : 'انتهت' }))),
+        limited && h('em', { textContent: !mine ? '30 يوم' : days ? `${L('باقي')} ${days} ${L('يوم')}` : 'انتهت' }))),
       mine ? h('b', { className: 'gold vnum', dir: 'ltr', textContent: '#' + mine.num }) : buy),
     mine && days > 0 && h('div', { className: 'card perks' }, h('b', { textContent: 'المتجر بعد الخصم' }), ...shop.map(([n, p]) => h('div', { className: 'srow' }, h('span', { textContent: n }), h('span', {}, h('s', { textContent: p }), ' ', h('b', { textContent: `${Math.round(p * 7 / 10)} FON` }))))),
     !mine && h('small', { textContent: `${L('رصيدك')}: ${balance} FON` })

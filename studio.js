@@ -88,7 +88,7 @@ function viewStories(list, i = 0) {
         h('div', { className: 'sform' }, h('b', { textContent: 'الردود' }), ...got.map(a => h('p', { dir: 'auto', textContent: `${a.profiles.username}: ${a.v}` })), !got.length && h('small', { textContent: 'لا توجد ردود بعد' }), btn('إغلاق', () => sheet.remove())));
       box.append(sheet);
     });
-    foot.append(views, ...[replies].filter(Boolean), btn('+ قصة', () => { clearTimeout(timer); box.remove(); composeStory(); }), btn('حذف', async () => {
+    foot.append(views, ...[replies].filter(Boolean), iconBtn('+ قصة', 'add', () => { clearTimeout(timer); box.remove(); composeStory(); }), btn('حذف', async () => {
       clearTimeout(timer);
       ok(await sb.from('stories').delete().eq('id', s.id));
       const gone = [s.path, meta.musicPath, ...(meta.items || []).map(x => x.path)].filter(Boolean);
@@ -266,6 +266,12 @@ async function camera(facing = 'user') {
 
 // ===== 3) التعديل =====
 const TRACKS = [{"n": "هدوء", "c": "هادئة", "src": "music1.mp3"}, {"n": "وثائقي هادئ", "c": "هادئة", "src": "music2.mp3"}, {"n": "رياضة وحماس", "c": "حماسية", "src": "music3.mp3"}, {"n": "راب الشارع", "c": "حماسية", "src": "music4.mp3"}, {"n": "راب السيارة", "c": "حماسية", "src": "music5.mp3"}, {"n": "فونك", "c": "حماسية", "src": "music6.mp3"}, {"n": "تيك توك 1", "c": "ترند", "src": "music7.mp3"}, {"n": "تيك توك 2", "c": "ترند", "src": "music8.mp3"}, {"n": "عربي", "c": "عربية", "src": "music9.mp3"}, {"n": "رمضان كريم", "c": "رمضان", "src": "music10.mp3"}, {"n": "رمضان 2", "c": "رمضان", "src": "music11.mp3"}];
+const ICONS = { add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', send: '<path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.800z"/>' };
+function iconBtn(label, icon, run) {
+  const b = h('button', { type: 'button', className: 'icbtn ' + icon, ariaLabel: label, title: label, onclick: run });
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[icon]}</svg>`;
+  return b;
+}
 function editStory({ file = null, video = false, mirror = false }) {
   const meta = { items: [], lines: [], f: 0, bg: 0, frame: 0, mirror, zoom: [1, 0, 0] };
   const url = file && URL.createObjectURL(file);
@@ -448,8 +454,8 @@ function editStory({ file = null, video = false, mirror = false }) {
     const cats = h('div', { className: 'mcats' }), list = h('div', { className: 'mlist' });
     const draw = () => {
       cats.replaceChildren(...['الكل', ...new Set(TRACKS.map(t => t.c))].map(c => { const x = btn(c, () => { cat = c; draw(); }); x.className = c === cat ? 'on' : ''; return x; }));
-      list.replaceChildren(...TRACKS.filter(t => (cat === 'الكل' || t.c === cat) && t.n.includes(find.value.trim())).map(t => {
-        const name = btn((music?.src === t.src ? '✓ ' : '▶ ') + t.n, () => play(t.src));
+      list.replaceChildren(...TRACKS.filter(t => (cat === 'الكل' || t.c === cat) && L(t.n).toLowerCase().includes(find.value.trim().toLowerCase())).map(t => {
+        const name = btn((music?.src === t.src ? '✓ ' : '▶ ') + L(t.n), () => play(t.src));
         return h('div', {}, name, btn('اختيار', () => { music = { name: t.n, src: t.src }; done(); }));
       }));
     };
@@ -470,7 +476,7 @@ function editStory({ file = null, video = false, mirror = false }) {
       ['📍 مكان', () => ask('loc', 'المكان', 40)], ['@ إشارة', mention], ['🎵 موسيقى', musicTray],
       ['🖼️ صورة', () => pictures.click()], ['🔲 إطار', () => mode('frames', picks(['بدون', 'أبيض', 'ذهبي', 'نيون', 'بولارويد'], i => set('frame', i)))],
       ['❓ أسئلة', () => form('سؤال لمتابعيك', [{ placeholder: 'اسألني أي شيء', maxLength: 80, required: true }], ([v]) => add({ t: 'q', v }))],
-      ['📊 تصويت', () => form('تصويت', [{ placeholder: 'السؤال', maxLength: 80 }, { placeholder: 'الخيار الأول', maxLength: 20, value: 'نعم', required: true }, { placeholder: 'الخيار الثاني', maxLength: 20, value: 'لا', required: true }], ([v, a, b]) => add({ t: 'poll', v, o: [a, b] }))],
+      ['📊 تصويت', () => form('تصويت', [{ placeholder: 'السؤال', maxLength: 80 }, { placeholder: 'الخيار الأول', maxLength: 20, value: L('نعم'), required: true }, { placeholder: 'الخيار الثاني', maxLength: 20, value: L('لا'), required: true }], ([v, a, b]) => add({ t: 'poll', v, o: [a, b] }))],
       ['😍 شريط تفاعل', () => form('شريط تفاعل', [{ placeholder: 'السؤال', maxLength: 60 }, { placeholder: 'الإيموجي', maxLength: 4, value: '😍' }], ([v, em]) => add({ t: 'slider', v: `${v} ${em}`.trim() }))],
       ['🔗 رابط', () => form('رابط', [{ placeholder: 'https://', type: 'url', dir: 'ltr', maxLength: 200, required: true }], ([v]) => { if (!webUrl(v)) { say('ضع رابطاً يبدأ بـ https://'); return false; } add({ t: 'link', v }); })],
       ['✂️ قصاصة', () => { say('بعد إضافة الصورة اضغط عليها لتغيير شكل القص'); pictures.click(); }],
@@ -483,7 +489,7 @@ function editStory({ file = null, video = false, mirror = false }) {
     const find = h('input', { type: 'search', placeholder: 'بحث' });
     const draw = () => {
       const t = find.value.trim();
-      list.replaceChildren(...items.filter(([n]) => n.includes(t)).map(([n, run]) => btn(n, () => { sheet.remove(); run(); })),
+      list.replaceChildren(...items.filter(([n]) => L(n).toLowerCase().includes(t.toLowerCase())).map(([n, run]) => btn(n, () => { sheet.remove(); run(); })),
         ...(t ? [] : STICKERS.map(v => { const b = btn(v, () => { sheet.remove(); add({ v, s: 18 }); }); b.className = 'emo'; return b; })));
     };
     find.oninput = draw; draw();
@@ -504,10 +510,10 @@ function editStory({ file = null, video = false, mirror = false }) {
 
   const close = () => { audio.pause(); box.remove(); if (url) URL.revokeObjectURL(url); };
   const back = () => {
-    if ((past.length || music) && !confirm('تجاهل التعديلات؟')) return;
+    if ((past.length || music) && !confirm(L('تجاهل التعديلات؟'))) return;
     close(); composeStory();
   };
-  const send = btn('نشر ➤', async () => {
+  const send = iconBtn('نشر', 'send', async () => {
     if (!file && !music && !meta.items.length && !meta.lines.length) return say('أضف صورة أو اكتب شيئاً');
     send.disabled = true;
     try {
@@ -595,7 +601,7 @@ async function studio() {
   const col = (label, key, sign) => {
     const now = sum.now[key], prev = sum.prev[key];
     const change = prev > 0 ? `${now >= prev ? '▲' : '▼'} ${Math.round(Math.abs(now - prev) / prev * 100)}% · ` : '';
-    return h('div', {}, h('span', { textContent: label }), h('b', { dir: 'ltr', textContent: (sign && now > 0 ? '+' : '') + nf(now) }), h('small', { textContent: change + '7 أيام' }));
+    return h('div', {}, h('span', { textContent: label }), h('b', { dir: 'ltr', textContent: (sign && now > 0 ? '+' : '') + nf(now) }), h('small', { textContent: change + L('7 أيام') }));
   };
   show(h('div', { className: 'page' }, topBar('Lovia Studio', () => profile()),
     h('div', { className: 'tabs' }, h('button', { type: 'button', className: 'ib on', textContent: 'المنشورات' })),
@@ -619,7 +625,7 @@ async function postStats(p, days) {
   const total = Object.values(s.sources).reduce((a, b) => a + b, 0);
   const rows = Object.entries(SOURCES).map(([id, label]) => [label, total ? Math.round((s.sources[id] || 0) / total * 100) : 0]).sort((a, b) => b[1] - a[1]);
   show(h('div', { className: 'page' }, topBar('التحليلات', pickPost), h('b', { dir: 'auto', textContent: p.caption?.slice(0, 60) || ago(p.created_at) }),
-    h('div', { className: 'chips' }, ...[7, 28, 60, 365].map(d => { const b = btn(`${d} يوم`, () => postStats(p, d)); b.className = d === days ? 'chip on' : 'chip'; return b; })),
+    h('div', { className: 'chips' }, ...[7, 28, 60, 365].map(d => { const b = btn(`${d} ${L('يوم')}`, () => postStats(p, d)); b.className = d === days ? 'chip on' : 'chip'; return b; })),
     h('div', { className: 'kpis' }, box('مشاهدات المنشور', s.views), box('زيارات الملف', s.visits), box('الإعجابات', s.likes), box('التعليقات', s.comments), box('المشاركات', s.shares)),
     h('div', { className: 'card src' }, h('h2', { textContent: 'مصادر الزيارات' }), ...rows.map(([label, n]) => {
       const bar = h('i'); bar.style.width = n + '%'; bar.style.background = '#2f8cff';
