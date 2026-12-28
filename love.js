@@ -22,7 +22,7 @@ function loveScore(a, b) {
   const speed = a.reply == null || b.reply == null ? .5 : share(b.reply + 1, a.reply + 1);
   return Math.round(100 * (.3 * share(a.starts, b.starts) + .3 * speed + .25 * share(a.msgs, b.msgs) + .15 * share(a.len, b.len)));
 }
-const duration = s => s == null ? '—' : s < 60 ? `${s} ثا` : s < 3600 ? `${Math.round(s / 60)} د` : `${(s / 3600).toFixed(1)} س`;
+const duration = s => s == null ? '—' : s < 60 ? `${s} ${L('ثا')}` : s < 3600 ? `${Math.round(s / 60)} ${L('د')}` : `${(s / 3600).toFixed(1)} ${L('س')}`;
 
 async function loveSheet(u) {
   const box = h('form', { className: 'support', onsubmit: e => e.preventDefault() });

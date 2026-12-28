@@ -501,7 +501,7 @@ function relPanel(u) {
   const item = (icon, label, on, run) => h('button', { type: 'button', className: on ? 'relrow on' : 'relrow', onclick: run }, h('span', { textContent: icon }), h('b', { textContent: label }));
   const now = prefs(u.id);
   const name = h('input', { placeholder: 'اسم خاص بك (8 حروف)', maxLength: 8 });
-  const buy = btn(`شراء بـ ${cut(250)} FON`, async () => {
+  const buy = btn(`${L('شراء')} ${cut(250)} FON`, async () => {
     const value = name.value.trim(); if (!value || [...value].length > 8) return say('اكتب من 1 إلى 8 حروف');
     buy.disabled = true;
     await sb.rpc('fon_balance');
@@ -1044,10 +1044,11 @@ async function profile(u = me, src = 'profile') {
   corner.classList.add('corner', own ? 'end' : 'start');
   const stat = (n, t) => h('div', {}, h('b', { textContent: n }), h('small', { textContent: t }));
 
-  let actions;
+  let actions, studioHint;
   if (own) {
-    const videos = me.pro ? (await sb.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', me.id).eq('video', true)).count : 0;
-    actions = [btn('تعديل الملف', editProfile), ...(videos >= 3 ? [btn('🎬 استوديو Lovia', studio)] : [])];
+    const made = me.pro ? (await sb.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', me.id).is('highlight', null)).count || 0 : 0;
+    actions = [btn('تعديل الملف', editProfile), ...(made >= 3 ? [btn('🎬 استوديو Lovia', studio)] : [])];
+    if (me.pro && made < 3) studioHint = h('small', { textContent: `${L('يظهر استوديو Lovia بعد نشر 3 منشورات')} (${made}/3)` });
   }
   else {
     const ask = { requester: me.id, target: u.id };
@@ -1097,7 +1098,7 @@ async function profile(u = me, src = 'profile') {
       named(h('h2', { dir: 'auto', textContent: (full.display_name || full.username) + (full.is_private ? ' 🔒' : ''), style: 'font-family:' + fontOf(full) }), u.id), /^https?:\/\//i.test(full.link || '') ? h('a', { className: 'plink', href: full.link, target: '_blank', rel: 'noopener', textContent: full.link.replace(/^https?:\/\//i, ''), dir: 'ltr' }) : '', h('div', { className: 'glass' }, !locked && badgeRow(full), fon,
       !locked && full.bio && h('p', { dir: 'auto', textContent: full.bio }),
       h('div', { className: 'stats' }, !locked && stat(posts.length, 'منشور'), stat(followers, 'متابِع'), stat(following, 'يتابع'))),
-      h('div', { className: 'acts' }, ...actions.filter(Boolean))),
+      h('div', { className: 'acts' }, ...actions.filter(Boolean)), studioHint),
     ...(locked ? [h('div', { className: 'lock' }, h('span', { textContent: '🔒' }), h('b', { textContent: 'هذا الحساب خاص' }), h('small', { textContent: 'تابع الحساب وانتظر القبول لتشوف المنشورات' }))] : [highlights, tabs, grid])));
   fill(posts, first);
 }
@@ -1166,7 +1167,7 @@ function editProfile() {
   const gender = h('select', {}, ...[['', 'أفضل عدم الإجابة'], ['m', 'ذكر'], ['f', 'أنثى']].map(([value, t]) => h('option', { value, textContent: L(t), selected: value === (me.gender || '') })));
   const toggle = (title, note, checked, cls) => { const i = h('input', { type: 'checkbox', className: 'sw', checked: !!checked }); return [h('label', { className: 'erow ' + cls }, h('span', {}, h('b', { textContent: L(title) }), h('small', { textContent: L(note) })), i), i]; };
   const [aiRow, ai] = toggle('ملف منشأ بالذكاء الاصطناعي', 'فعّلها إذا كان ملفك يمثل شخصاً أنشأه الذكاء الاصطناعي', me.ai_profile, '');
-  const [proRow, pro] = toggle('التحويل إلى حساب احترافي', 'ضروري لاستوديو Lovia', me.pro, 'blue');
+  const [proRow, pro] = toggle('التحويل إلى حساب احترافي', 'يظهر استوديو Lovia بعد نشر 3 منشورات', me.pro, 'blue');
   const done = h('button', { textContent: 'حفظ', className: 'esave' });
   show(h('form', { className: 'page eprofile', onsubmit: async e => {
     e.preventDefault(); done.disabled = true;
