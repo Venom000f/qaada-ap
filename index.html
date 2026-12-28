@@ -59,10 +59,10 @@ html[data-theme=light]{--p:#f0f2f3;--ink:#111;--brand:#111;--on:#fff}html[data-t
 html[data-theme=dark]{--p:#161616;--ink:#f4f4f4;--brand:#f4f4f4;--on:#000}html[data-theme=dark] body{background:#000}
 html[data-theme] button.red{background:#d9364f;color:#fff}html[data-theme] button.link{color:#2f8cff}
 .coin{display:flex;justify-content:center;align-items:center;gap:10px;font-size:2rem;padding:20px}
-.fn{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;border-radius:50%;font:800 9px system-ui;color:#fff;letter-spacing:.5px;border:2px solid #b9a7ff;box-shadow:0 0 6px #7a5cffaa;background:radial-gradient(1px 1px at 25% 30%,#fff,transparent),radial-gradient(1px 1px at 72% 70%,#fff,transparent),radial-gradient(1px 1px at 70% 22%,#9ff,transparent),radial-gradient(circle at 35% 30%,#5b3fd1,#17104a 60%,#05031a)}
+.fn{display:inline-grid;place-items:center;vertical-align:middle;width:26px;height:26px;flex:none;border-radius:50%;background:radial-gradient(circle,#3b1678 55%,#1c0b45);box-shadow:0 0 8px #a64dff99}.fn img{width:88%;height:88%;object-fit:contain}
 button.fon{background:none;color:inherit;padding:0;display:flex;align-items:center;gap:6px;justify-self:start;font-weight:700}
-.social{display:flex;gap:4px}button.mini{padding:2px 10px;font-size:.75rem;border-radius:8px;min-height:26px;display:flex;align-items:center}button.mini.on{opacity:.6}button.mini .fn{width:18px;height:18px;font-size:7px;box-shadow:none}
-.coin .fn,.support>.fn{width:64px;height:64px;font-size:22px}
+.social{display:flex;gap:4px}button.mini{padding:2px 10px;font-size:.75rem;border-radius:8px;min-height:26px;display:flex;align-items:center}button.mini.on{opacity:.6}button.mini .fn{width:20px;height:20px;box-shadow:none}
+.coin .fn,.support>.fn{width:84px;height:84px;box-shadow:0 0 24px #a64dffaa}
 .sheet>form.support{background:var(--p);color:var(--ink);width:100%;max-width:520px;margin:auto auto 0;max-height:90dvh;overflow:auto;display:flex;flex-direction:column;gap:10px;align-items:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0}.support input,.support label{width:100%}.chips{display:flex;gap:8px}
 .themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.bal{grid-column:1/-1;display:flex;gap:6px;align-items:center;margin:0}
 button.theme{background:var(--p);color:var(--ink);border:2px solid transparent;display:grid;justify-items:center;gap:6px;padding:12px 4px}button.theme.on{border-color:var(--brand)}
@@ -343,8 +343,9 @@ html[dir=ltr] .vtop>.ib svg{transform:scaleX(-1)}
 .mmenu .emojis{display:flex;justify-content:space-between;background:#8881;border-radius:40px;padding:4px 8px;flex:none}.mmenu .emojis button{background:none;border:0;padding:6px;font-size:1.6rem;line-height:1;border-radius:50%}.mmenu .emojis button.on{background:#8884}
 .mgroup{background:#8881;border-radius:16px;overflow:hidden;flex:none}
 .mmenu button.mact{display:flex;align-items:center;justify-content:space-between;width:100%;margin:0;padding:12px 16px;background:none;border:0;border-radius:0;border-bottom:1px solid #8882;color:inherit;font:inherit}.mmenu button.mact:last-child{border-bottom:0}.mact b{font-weight:500}.mact .ic{display:flex}.mact .ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.mmenu button.mact.danger{color:#ff4d5e}
+button.fon,div.fon{display:inline-flex;align-items:center;gap:8px;justify-self:start;width:max-content;min-width:150px;justify-content:space-between;min-height:0;padding:2px 3px;padding-inline-end:16px;font-size:.85rem;border-radius:99px;border:1px solid #8884;background:#8881;box-shadow:none}.fon .fn{width:24px;height:24px}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat&family=Playfair+Display:ital,wght@1,700&family=Cairo&family=Lobster&family=Pacifico&display=swap">
 </head><body>
 <div id="view"></div><nav id="nav" hidden></nav><div id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=89"></script><script src="love.js?v=89"></script><script src="studio.js?v=89"></script><script src="app.js?v=89"></script><script src="videos.js?v=89"></script><script src="badges.js?v=89"></script></body></html>
+<script src="config.js?v=89"></script><script src="love.js?v=89"></script><script src="studio.js?v=89"></script><script src="app.js?v=90"></script><script src="videos.js?v=89"></script><script src="badges.js?v=89"></script></body></html>
