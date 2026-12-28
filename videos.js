@@ -90,14 +90,14 @@ async function videosPage() {
     s.frame.onload = () => s.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
     s.insertBefore(s.frame, s.querySelector('.vtouch'));
   };
-  const sound = s => { send(s, 'unMute'); send(s, 'playVideo'); };
+  const sound = s => { send(s, 'setPlaybackRate', 1); send(s, 'unMute'); send(s, 'playVideo'); };
   const activate = s => {
     if (current === s) return;
     current = s;
     const next = s.nextElementSibling;
     [...box.children].forEach(o => {
       if (o !== s && o !== next) { o.frame?.remove(); o.frame = null; }
-      else if (o === next && o.frame) { send(o, 'mute'); send(o, 'pauseVideo'); send(o, 'seekTo', 0, true); }
+      else if (o === next && o.frame) { send(o, 'mute'); send(o, 'setPlaybackRate', .25); send(o, 'playVideo'); }
       o.classList.remove('paused');
     });
     if (s.frame) sound(s); else load(s, false);
@@ -112,7 +112,12 @@ async function videosPage() {
     if (!s) return;
     let state;
     try { state = JSON.parse(e.data).info?.playerState; } catch {}
-    if (s !== current) { if (state === 1) { send(s, 'pauseVideo'); send(s, 'seekTo', 0, true); } return; }
+    // التالي يشتغل بدون صوت وببطء، حتى تختفي أزرار يوتيوب قبل الوصول إليه
+    if (s !== current) {
+      if (state === 1) send(s, 'setPlaybackRate', .25);
+      if (state === 0) { send(s, 'seekTo', 0, true); send(s, 'playVideo'); }
+      return;
+    }
     if (s.needsSound) { s.needsSound = false; sound(s); }
     // انتهى الفيديو: نعيده بدون قائمة تشغيل
     if (state === 0) { send(s, 'seekTo', 0, true); send(s, 'playVideo'); }
