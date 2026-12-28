@@ -19,13 +19,33 @@ const isUrl = s => /^https?:\/\/[^\s]+\.[^\s]+$/i.test(s);
 const text = (tag, t, p = {}) => h(tag, { dir: 'auto', ...p, textContent: t });
 
 // صف الشارات ورابط المتجر في الملف الشخصي
+const TRAIT_ICONS = {
+  gamer: ['#a78bfa', '<path d="M7 7h10a5 5 0 015 5l.4 3.5a2.6 2.6 0 01-4.6 2L15.5 15h-7l-2.3 2.5a2.6 2.6 0 01-4.6-2L2 12a5 5 0 015-5zM7.5 9.5v4M5.5 11.5h4M15.5 10.5h.01M17.5 13h.01"/>'],
+  student: ['#60a5fa', '<path d="M2 9l10-5 10 5-10 5zM6 11.5V16c3 3 9 3 12 0v-4.5M22 9v6"/>'],
+  taken: ['#f472b6', '<path d="M12 20s-8.5-5-8.5-11A4.6 4.6 0 0112 6.5 4.6 4.6 0 0120.5 9c0 6-8.5 11-8.5 11z"/>'],
+  sport: ['#4ade80', '<circle cx="12" cy="12" r="9"/><path d="M12 8l3.8 2.8-1.45 4.4h-4.7L8.2 10.8zM12 8V3M15.8 10.8l4.8-1.6M14.35 15.2l2.9 4.1M9.65 15.2l-2.9 4.1M8.2 10.8L3.4 9.2"/>'],
+  married: ['#fbbf24', '<circle cx="12" cy="15" r="6"/><path d="M9 3h6l2 3-5 3-5-3z"/>'],
+  single: ['#94a3b8', '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-7 16-7 16 0"/>'],
+  travel: ['#38bdf8', '<path d="M10.5 14L3 11l1.5-2 8 1 5-5.5c1.5-1.5 3.5.5 2 2L14 11.5l1 8-2 1.5-2.5-7z"/>'],
+  artist: ['#fb923c', '<path d="M12 3a9 9 0 100 18c2 0 1.5-2 1.5-3s1-2 2.5-2h2.5c1.5 0 2.5-1.5 2.5-4 0-5-4-9-9-9zM7.5 12h.01M9.5 8h.01M14.5 8h.01"/>']
+};
+// أيقونة دائرية تنفتح منها الكلمة عند الضغط
+function traitTag(box, id, emoji, label) {
+  const icon = h('i', {});
+  if (TRAIT_ICONS[id]) { icon.style.color = TRAIT_ICONS[id][0]; icon.innerHTML = `<svg viewBox="0 0 24 24">${TRAIT_ICONS[id][1]}</svg>`; } else icon.textContent = emoji;
+  const tag = h('button', { type: 'button', className: 'itag', ariaLabel: label, onclick: () => {
+    const open = !tag.classList.contains('open');
+    box.querySelectorAll('.itag').forEach(x => x.classList.toggle('open', open && x === tag));
+  } }, icon, h('em', { dir: 'auto', textContent: label }));
+  box.append(tag);
+}
 function badgeRow(full) {
   const box = h('div', { className: 'badges' }), all = { ...FREE, ...SHOP, ...VERIFIED };
-  const add = id => all[id] && box.append(text('span', `${all[id][0]} ${tr(all[id])}`));
+  const add = id => all[id] && traitTag(box, id, all[id][0], tr(all[id]));
   const mine = full.badges || [];
   mine.filter(id => !VERIFIED[id]).forEach(add);
   sb.from('badge_requests').select('badge').eq('user_id', full.id).eq('approved', true).then(r => (r.data || []).forEach(x => add(x.badge)));
-  sb.from('custom_badges').select('emoji,name').eq('user_id', full.id).then(r => (r.data || []).forEach(x => box.append(text('span', `${x.emoji} ${x.name}`, { className: 'custom' }))));
+  sb.from('custom_badges').select('emoji,name').eq('user_id', full.id).then(r => (r.data || []).forEach(x => traitTag(box, '', x.emoji, x.name)));
   const link = full.link && isUrl(full.link) && mine.some(id => SHOP[id]) && h('a', { href: full.link, target: '_blank', rel: 'noopener noreferrer', dir: 'ltr', textContent: '🔗 ' + full.link });
   return h('div', {}, box, ...(link ? [link] : []));
 }
