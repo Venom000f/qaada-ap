@@ -36,8 +36,8 @@ function shares(cc) {
   return { US: 70, AR: 25, ASIA: 5 };
 }
 async function bucket(name) {
-  const key = 'yt2-' + name, c = lsGet(key);
-  if (c && Date.now() - c.t < 6 * 36e5) return c.list;
+  const key = 'yt3-' + name, c = lsGet(key);
+  if (c && Date.now() - c.t < 36e5) return c.list;
   const list = ok(await sb.rpc('yt_feed', { b: name })) || [];
   if (list.length) lsSet(key, { t: Date.now(), list });
   return list;
