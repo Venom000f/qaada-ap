@@ -226,7 +226,17 @@ const ago = d => {
   const m = Math.floor((Date.now() - new Date(d)) / 60000);
   return m < 1 ? L('الآن') : m < 60 ? `${m} ${L('د')}` : m < 1440 ? `${Math.floor(m / 60)} ${L('س')}` : `${Math.floor(m / 1440)} ${L('ي')}`;
 };
-const coin = () => h('span', { className: 'fn', textContent: 'FN' });
+const coin = () => h('img', { className: 'fn coinimg', src: 'coin.png', alt: 'FON' });
+// شاشة شراء العملات
+const PACKS = [['70', '150'], ['350', '700'], ['700', '1,400'], ['1,400', '2,750'], ['3,500', '6,800'], ['7,000', '13,500']];
+function buyCoins() {
+  let price = PACKS[0][1];
+  const go = h('button', { type: 'button', className: 'buygo', textContent: `شحن · ${price} DA`, onclick: () => say('الدفع غير متاح بعد') });
+  const cards = PACKS.map(([n, p], i) => h('button', { type: 'button', className: i ? 'buypack' : 'buypack on', onclick: () => {
+    cards.forEach((c, j) => c.classList.toggle('on', j === i)); price = p; go.textContent = `شحن · ${price} DA`;
+  } }, coin(), h('b', { textContent: n }), h('small', { textContent: p + ' DA' })));
+  show(h('div', { className: 'page' }, topBar('شراء العملات', () => profile()), h('div', { className: 'buygrid' }, ...cards), go));
+}
 async function support(u) {
   let balance = ok(await sb.rpc('fon_balance'));
   const amount = h('input', { type: 'number', min: 1, step: 1, value: 10, required: true, inputMode: 'numeric' });
@@ -1046,8 +1056,11 @@ async function profile(u = me, src = 'profile') {
   const locked = !own && full.is_private && !mine.length;
   const posts = bySaved(all.filter(p => !p.highlight), u.id === me.id ? me.grid : u.grid);
   const shared = !own && !locked && full.show_fon ? (await sb.rpc('fon_public', { who: u.id })).data : null;
-  const fon = own ? h('button', { type: 'button', className: 'fon', onclick: wallet }, coin(), `${short(ok(await sb.rpc('fon_balance')))} FON`)
-    : shared != null && h('div', { className: 'fon' }, coin(), `${short(shared)} FON`);
+  const fon = own ? h('div', { className: 'fonpill' },
+      h('button', { type: 'button', className: 'fonplus', textContent: '+', ariaLabel: 'شراء العملات', onclick: buyCoins }),
+      h('button', { type: 'button', className: 'fonnum', textContent: short(ok(await sb.rpc('fon_balance'))), onclick: wallet }),
+      coin())
+    : shared != null && h('div', { className: 'fon' }, coin(), short(shared));
   const from = src;
   const open = async (list, src = 'profile') => { viewFrom = src === 'profile' && from === 'search' ? 'search' : src; show(h('div', { className: 'threads' }, topBar('المنشورات', () => profile(u)), ...await cards(list))); };
   const cover = h('div', { className: 'banner' });
