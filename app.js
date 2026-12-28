@@ -375,32 +375,6 @@ function action(u, rows, refresh) {
 }
 const tapRow = (u, open, ...x) => { const r = row(u, ...x); r.style.cursor = 'pointer'; r.onclick = e => { if (!e.target.closest('button')) open(u); }; return r; };
 
-async function search() {
-  tab(3);
-  const rows = await relations();
-  const found = h('div', { className: 'list' });
-  let last = 0;
-  const run = async () => {
-    const mine = ++last, t = q.value.trim().replace(/[\\%_]/g, '\\$&').replace(/\s+/g, '%');
-    let query = sb.from('profiles').select().neq('id', me.id).order('username').limit(30);
-    if (t) query = query.ilike('username', `%${t}%`);
-    let users = ok(await query);
-    await loadStars();
-    const top = [...stars.keys()].filter(id => id !== me.id && starred(id));
-    if (top.length) {
-      let first = sb.from('profiles').select().in('id', top).order('username').limit(30);
-      if (t) first = first.ilike('username', `%${t}%`);
-      const found30 = ok(await first);
-      users = [...found30, ...users.filter(u => !found30.some(x => x.id === u.id))];
-    }
-    if (mine !== last) return;
-    found.replaceChildren(...users.map(u => tapRow(u, x => profile(x, 'search'), action(u, rows, search))));
-    if (!users.length) found.append(h('p', { textContent: 'لا يوجد حساب بهذا الاسم' }));
-  };
-  const q = h('input', { type: 'search', placeholder: 'ابحث', oninput: run });
-  show(h('div', { className: 'page' }, q, found));
-  run();
-}
 
 const GONE = 'تم حذف هذه الرسالة';
 const preview = body => body === '::del::' ? L(GONE) : body.startsWith('::img::') ? '📷 صورة' : body.startsWith('::aud::') ? '🎤 رسالة صوتية' : body.startsWith('::sty::') ? '📖 قصة' : body;
@@ -1492,6 +1466,65 @@ async function actBadge() {
 }
 setInterval(() => { if (me && !document.hidden) actBadge().catch(() => {}); }, 45000);
 
+// ===== تصميم البحث والإشعارات =====
+for (const [ar, fr, en, es] of [
+  ['قبول','Accepter','Accept','Aceptar'], ['بحث','Rechercher','Search','Buscar'], ['الأخيرة','Récents','Recent','Recientes'], ['مسح','Effacer','Clear','Borrar'], ['أشخاص قد تعرفهم','Suggestions','Suggested','Sugerencias'], ['النتائج','Résultats','Results','Resultados'],
+  ['لا توجد نتائج','Aucun résultat','No results','Sin resultados'], ['صديق','Ami','Friend','Amigo'], ['الإشعارات','Notifications','Notifications','Notificaciones'], ['الكل','Tout','All','Todo'], ['إعجابات','J’aime','Likes','Me gusta'],
+  ['تعليقات','Commentaires','Comments','Comentarios'], ['متابعون','Abonnés','Followers','Seguidores'], ['اليوم','Aujourd’hui','Today','Hoy'], ['هذا الأسبوع','Cette semaine','This week','Esta semana'], ['أقدم','Plus ancien','Older','Antes'],
+  ['أعجب بمنشورك','a aimé votre publication','liked your post','le gustó tu publicación'], ['علّق:','a commenté :','commented:','comentó:'], ['بدأ بمتابعتك','s’est abonné à vous','started following you','te sigue'],
+  ['أرسل طلب صداقة','vous demande en ami','sent a friend request','quiere ser tu amigo'], ['طلب متابعتك','demande à vous suivre','wants to follow you','quiere seguirte'], ['رد المتابعة','Suivre','Follow back','Seguir'], ['لا توجد إشعارات بعد','Aucune notification','No notifications yet','Sin notificaciones']
+]) { FR[ar] = fr; EN[ar] = en; ES[ar] = es; }
+
+const xHead = (back, ...x) => h('div', { className: 'xhead' }, ib('back', 'رجوع', back), ...x);
+const xRow = (u, sub, end, open, mark) => {
+  const face = h('div', { className: 'xface' }, pic(u.avatar), mark && h('i', { className: 'xmark ' + mark[1], textContent: mark[0] }));
+  const el = h('div', { className: 'xrow' }, face, h('div', { className: 'xtext' }, named(h('b', { textContent: u.username }), u.id), sub), end);
+  el.onclick = e => { if (!e.target.closest('button')) open(); };
+  return el;
+};
+const recentKey = () => `recent-${me.id}`;
+
+async function search() {
+  chat = null; nav.hidden = false; tab(3);
+  const rows = await relations();
+  const box = h('div', { className: 'xlist' }), recent = h('div', {});
+  const q = h('input', { type: 'search', placeholder: L('بحث') });
+  const visit = u => { keep(recentKey(), [u, ...(kept(recentKey()) || []).filter(x => x.id !== u.id)].slice(0, 8)); profile(u, 'search'); };
+  const drawRecent = () => {
+    const list = kept(recentKey()) || [];
+    recent.replaceChildren(...(list.length && !q.value ? [
+      h('div', { className: 'xtitle' }, h('b', { textContent: 'الأخيرة' }), h('button', { type: 'button', textContent: 'مسح', onclick: () => { keep(recentKey(), []); drawRecent(); } })),
+      h('div', { className: 'xrecent' }, ...list.map(u => h('div', { onclick: () => visit(u) }, pic(u.avatar), h('small', { textContent: u.username }))))] : []));
+  };
+  let last = 0;
+  const run = async () => {
+    const mine = ++last, t = q.value.trim().replace(/[\\%_]/g, '\\$&').replace(/\s+/g, '%');
+    let query = sb.from('profiles').select().neq('id', me.id).order('username').limit(30);
+    if (t) query = query.ilike('username', `%${t}%`);
+    let found = ok(await query);
+    // الحسابات الموثقة تبقى في أعلى النتائج
+    await loadStars();
+    const top = [...stars.keys()].filter(id => id !== me.id && starred(id));
+    if (top.length) {
+      let first = sb.from('profiles').select().in('id', top).order('username').limit(30);
+      if (t) first = first.ilike('username', `%${t}%`);
+      const vip = ok(await first);
+      found = [...vip, ...found.filter(u => !vip.some(x => x.id === u.id))];
+    }
+    if (mine !== last) return;
+    drawRecent();
+    box.replaceChildren(h('div', { className: 'xtitle' }, h('b', { textContent: t ? 'النتائج' : 'أشخاص قد تعرفهم' })),
+      ...(found.length ? found.map(u => {
+        const friend = rows.some(r => r.accepted && (r.a === u.id || r.b === u.id));
+        return xRow(u, friend && h('small', { textContent: 'صديق' }), action(u, rows, search), () => visit(u));
+      }) : [h('p', { className: 'xempty', textContent: 'لا توجد نتائج' })]));
+  };
+  q.oninput = run;
+  show(h('div', { className: 'xpage' }, xHead(chats, h('label', { className: 'xsearch' }, icon('search'), q)), recent, box));
+  view.scrollTop = 0;
+  await run();
+}
+
 async function activity() {
   chat = null; nav.hidden = false; tab(1);
   const [items, followed] = await Promise.all([activityItems(), rowsOf(sb.from('follows').select('following_id').eq('follower_id', me.id))]);
@@ -1500,39 +1533,39 @@ async function activity() {
   const following = new Set(followed.map(f => f.following_id));
   const seen = actSeen(), old = new Set(seen || items.map(i => i.key));
   keep(actKey(), items.map(i => i.key)); setActBadge(0);
-
   const text = { like: 'أعجب بمنشورك', comment: 'علّق:', follow: 'بدأ بمتابعتك', friend: 'أرسل طلب صداقة', ask: 'طلب متابعتك' };
+  const marks = { like: ['♥', 'red'], comment: ['💬', 'blue'], follow: ['+', 'violet'], friend: ['+', 'green'], ask: ['?', 'violet'] };
   const card = i => {
     const u = users.get(i.who); if (!u) return null;
     let end = null;
-    if (i.post) end = i.post.url && !i.post.video ? h('img', { src: i.post.url, className: 'actthumb', alt: '' }) : h('span', { className: 'actthumb', textContent: i.post.video ? '▶' : '📝' });
+    if (i.post) end = i.post.url && !i.post.video ? h('img', { src: i.post.url, className: 'xthumb', alt: '' }) : h('span', { className: 'xthumb', textContent: i.post.video ? '▶' : '📝' });
     if (i.kind === 'follow' && !following.has(u.id)) end = btn('رد المتابعة', async () => {
       const r = await sb.from('follows').insert({ follower_id: me.id, following_id: u.id });
       if (r.error) return profile(u);
-      following.add(u.id); end.remove();
+      end.remove();
     });
     if (i.kind === 'friend') end = btn('قبول', async () => { ok(await sb.from('friends').update({ accepted: true }).match({ a: u.id, b: me.id })); activity(); });
-    const face = pic(u.avatar); face.onclick = e => { e.stopPropagation(); profile(u); };
-    const line = h('div', { className: 'notiftext' }, h('b', { textContent: u.username }), ' ', h('span', { textContent: text[i.kind] }),
-      i.body && h('span', { dir: 'auto', textContent: ' ' + i.body.slice(0, 80) }), i.at && h('small', { textContent: ' · ' + ago(i.at) }));
-    const el = h('div', { className: old.has(i.key) ? 'notif' : 'notif fresh' }, face, line, end);
-    el.onclick = e => { if (e.target.closest('button')) return; if (i.post) openShared(i.post.id); else if (i.kind === 'ask') privacyPage(); else profile(u); };
+    const sub = h('div', {}, h('span', { textContent: text[i.kind] }), i.body && h('span', { dir: 'auto', textContent: ' ' + i.body.slice(0, 80) }), i.at && h('small', { textContent: ' · ' + ago(i.at) }));
+    const el = xRow(u, sub, end, () => i.post ? openShared(i.post.id) : i.kind === 'ask' ? privacyPage() : profile(u), marks[i.kind]);
+    if (!old.has(i.key)) el.classList.add('fresh');
     return el;
   };
-  const list = h('div', { className: 'actlist' });
+  const list = h('div', { className: 'xlist' });
+  const age = i => { const d = (Date.now() - new Date(i.at || 0)) / 864e5; return d < 1 ? 0 : d < 7 ? 1 : 2; };
   const draw = () => {
-    const match = i => actFilter === 'all' || (actFilter === 'follow' ? ['follow', 'friend', 'ask'].includes(i.kind) : i.kind === actFilter);
-    const group = (title, rows) => rows.length ? [h('h3', { textContent: title }), ...rows] : [];
-    const shown = items.filter(match);
-    const parts = [...group('جديد', shown.filter(i => !old.has(i.key)).map(card).filter(Boolean)), ...group('سابقاً', shown.filter(i => old.has(i.key)).map(card).filter(Boolean))];
-    list.replaceChildren(...(parts.length ? parts : [h('p', { className: 'empty', textContent: 'لا توجد إشعارات بعد' })]));
+    const shown = items.filter(i => actFilter === 'all' || (actFilter === 'follow' ? ['follow', 'friend', 'ask'].includes(i.kind) : i.kind === actFilter));
+    const parts = ['اليوم', 'هذا الأسبوع', 'أقدم'].flatMap((title, n) => {
+      const cards = shown.filter(i => age(i) === n).map(card).filter(Boolean);
+      return cards.length ? [h('div', { className: 'xtitle' }, h('b', { textContent: title })), ...cards] : [];
+    });
+    list.replaceChildren(...(parts.length ? parts : [h('p', { className: 'xempty', textContent: 'لا توجد إشعارات بعد' })]));
   };
   const chips = [['all', 'الكل'], ['like', 'إعجابات'], ['comment', 'تعليقات'], ['follow', 'متابعون']].map(([id, label]) => {
     const c = btn(label, () => { actFilter = id; chips.forEach(x => x.classList.toggle('on', x === c)); draw(); });
-    c.className = actFilter === id ? 'chip on' : 'chip';
+    c.className = actFilter === id ? 'on' : '';
     return c;
   });
   draw();
-  show(h('div', { className: 'page' }, h('h2', { textContent: 'الإشعارات' }), h('div', { className: 'filters' }, ...chips), list));
+  show(h('div', { className: 'xpage' }, xHead(feed, h('h2', { textContent: 'الإشعارات' })), h('div', { className: 'xchips' }, ...chips), list));
   view.scrollTop = 0;
 }
