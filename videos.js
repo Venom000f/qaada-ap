@@ -5,7 +5,7 @@ const YT_KEY = 'AIzaSyAZORsIJEutzmK4enDhmB4iz1DeQBW-rTs'; // مقيّد بموق
 const V_CATS = ['animals', 'nature', 'sports', 'travel', 'transportation', 'people', 'food', 'places', 'science', 'music'];
 const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-for (const [ar, fr, en, es] of [['فيديوهات', 'Vidéos', 'Videos', 'Videos'], ['تعذر تحميل الفيديوهات', 'Impossible de charger les vidéos', 'Could not load videos', 'No se pudieron cargar los videos'], ['اضغط للصوت', 'Touchez pour le son', 'Tap for sound', 'Toca para el sonido'], ['عشوائي', 'Aléatoire', 'Random', 'Aleatorio'], ['الصق رابط يوتيوب', 'Collez un lien YouTube', 'Paste a YouTube link', 'Pega un enlace de YouTube'], ['تشغيل', 'Lire', 'Play', 'Reproducir'], ['الرابط غير صحيح', 'Lien invalide', 'Invalid link', 'Enlace no válido'], ['رائج الآن', 'Tendances', 'Trending', 'Tendencias']]) {
+for (const [ar, fr, en, es] of [['فيديوهات', 'Vidéos', 'Videos', 'Videos'], ['تعذر تحميل الفيديوهات', 'Impossible de charger les vidéos', 'Could not load videos', 'No se pudieron cargar los videos'], ['اضغط للصوت', 'Touchez pour le son', 'Tap for sound', 'Toca para el sonido'], ['عشوائي', 'Aléatoire', 'Random', 'Aleatorio'], ['الصق رابط يوتيوب', 'Collez un lien YouTube', 'Paste a YouTube link', 'Pega un enlace de YouTube'], ['تشغيل', 'Lire', 'Play', 'Reproducir'], ['الرابط غير صحيح', 'Lien invalide', 'Invalid link', 'Enlace no válido'], ['التالي', 'Suivant', 'Next', 'Siguiente'], ['السابق', 'Précédent', 'Previous', 'Anterior']]) {
   FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es;
 }
 
@@ -35,28 +35,46 @@ async function vBatch() {
   return mix(list.length ? list : await pixabay('nature', 1));
 }
 
-// ===== مشغّل يوتيوب =====
-const ytId = t => t.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/)?.[1];
-function youtubePage() {
-  const player = h('div', { className: 'ytbox', hidden: true });
-  const play = id => {
-    player.replaceChildren(h('iframe', { src: `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0&fs=0`, allow: 'autoplay; encrypted-media; picture-in-picture', title: 'YouTube' }));
-    player.hidden = false;
+// ===== YouTube Shorts =====
+const YT_TOPICS = ['funny', 'football', 'anime', 'cats', 'cars', 'gaming', 'food', 'مضحك', 'ترند'];
+const seconds = iso => { const [, h = 0, m = 0, sec = 0] = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; return h * 3600 + +m * 60 + +sec; };
+async function shorts() {
+  const topic = YT_TOPICS[Math.floor(Math.random() * YT_TOPICS.length)], key = `yt-shorts-${topic}`;
+  try { const c = JSON.parse(localStorage.getItem(key)); if (c && Date.now() - c.t < 864e5) return mix(c.list); } catch {}
+  const get = async url => { const r = await fetch(`https://www.googleapis.com/youtube/v3/${url}&key=${YT_KEY}`); if (!r.ok) throw new Error(r.status); return r.json(); };
+  const found = await get(`search?part=id&type=video&videoDuration=short&videoEmbeddable=true&safeSearch=strict&maxResults=50&q=${encodeURIComponent('#shorts ' + topic)}`);
+  // البحث لا يفرّق بين الفيديو والـ Short، فنأخذ ما مدته 3 دقائق أو أقل
+  const info = await get(`videos?part=contentDetails&id=${found.items.map(v => v.id.videoId).join(',')}`);
+  const list = info.items.filter(v => seconds(v.contentDetails.duration) <= 180).map(v => v.id);
+  try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch {}
+  return mix(list);
+}
+async function youtubePage() {
+  const stage = h('div', { className: 'ytstage' });
+  let list = [], at = 0, busy = false;
+  const play = () => stage.replaceChildren(h('iframe', { src: `https://www.youtube.com/embed/${list[at]}?autoplay=1&playsinline=1&rel=0&fs=0&loop=1&playlist=${list[at]}`, allow: 'autoplay; encrypted-media; picture-in-picture', title: 'YouTube' }));
+  const more = async () => {
+    const got = await shorts().catch(() => shorts());
+    list.push(...got.filter(id => !list.includes(id)));
   };
-  const link = h('input', { type: 'url', dir: 'ltr', placeholder: 'الصق رابط يوتيوب' });
-  const list = h('div', { className: 'ytlist' });
-  const go = h('form', { className: 'ytform', onsubmit: e => { e.preventDefault(); const id = ytId(link.value.trim()); if (id) play(id); else say('الرابط غير صحيح'); } },
-    link, h('button', { textContent: 'تشغيل' }));
-  show(h('div', { className: 'page' }, vTabs('yt'), player, go, list));
-  if (!YT_KEY) return;
-  vCached('yt-trend', 1, `https://www.googleapis.com/youtube/v3/videos?part=snippet,status&chart=mostPopular&regionCode=DZ&maxResults=30&key=${YT_KEY}`,
-    j => j.items.filter(v => v.status.embeddable).map(v => ({ id: v.id, title: v.snippet.title, by: v.snippet.channelTitle, img: v.snippet.thumbnails.medium.url })))
-    .then(items => list.append(h('h2', { textContent: 'رائج الآن' }), ...items.map(v => h('button', { type: 'button', className: 'ytrow', onclick: () => { play(v.id); view.scrollTop = 0; } },
-      h('img', { src: v.img, alt: '' }), h('span', {}, h('b', { dir: 'auto', textContent: v.title }), h('small', { dir: 'auto', textContent: v.by }))))))
-    .catch(() => say('تعذر تحميل الفيديوهات'));
+  const step = async d => {
+    if (busy || at + d < 0) return;
+    busy = true;
+    try {
+      if (at + d >= list.length) await more();
+      if (at + d < list.length && stage.isConnected) { at += d; play(); }
+    } catch { say('تعذر تحميل الفيديوهات'); }
+    busy = false;
+  };
+  // السحب يكون على الشريط السفلي، لأن مشغّل يوتيوب يأخذ اللمس لنفسه
+  let y = null;
+  const bar = h('div', { className: 'ytbar', onpointerdown: e => { y = e.clientY; }, onpointerup: e => { if (y !== null && Math.abs(e.clientY - y) > 30) step(e.clientY < y ? 1 : -1); y = null; } },
+    btn('السابق', () => step(-1)), btn('التالي', () => step(1)));
+  show(h('div', { className: 'vpage ytpage' }, h('div', { className: 'ythead' }, vTabs('yt')), stage, bar));
+  try { await more(); if (stage.isConnected && list.length) play(); } catch { say('تعذر تحميل الفيديوهات'); }
 }
 const vTabs = on => h('div', { className: 'vtabs' }, ib('back', 'رجوع', feed),
-  ...[['all', 'عشوائي', videosPage], ['yt', 'YouTube', youtubePage]].map(([id, label, run]) => h('button', { type: 'button', className: on === id ? 'chip on' : 'chip', textContent: label, onclick: run })));
+  ...[['all', 'عشوائي', videosPage], ['yt', 'Shorts', youtubePage]].map(([id, label, run]) => h('button', { type: 'button', className: on === id ? 'chip on' : 'chip', textContent: label, onclick: run })));
 
 let vMuted = false; // الصوت مفتوح من البداية
 async function videosPage() {
