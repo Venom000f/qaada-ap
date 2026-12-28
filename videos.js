@@ -1,116 +1,123 @@
-// ===== فيديوهات عشوائية من Pixabay =====
-const PIXABAY_KEY = '59429706-de1a4c4dbcaf9ae3c461c7582';
-const COVERR_KEY = 'e09109ee9e0065d06325627bb9cb4a3a';
-const YT_KEY = 'AIzaSyAZORsIJEutzmK4enDhmB4iz1DeQBW-rTs'; // مقيّد بموقع التطبيق
-const V_CATS = ['animals', 'nature', 'sports', 'travel', 'transportation', 'people', 'food', 'places', 'science', 'music'];
-const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-
-for (const [ar, fr, en, es] of [['فيديوهات', 'Vidéos', 'Videos', 'Videos'], ['تعذر تحميل الفيديوهات', 'Impossible de charger les vidéos', 'Could not load videos', 'No se pudieron cargar los videos'], ['اضغط للصوت', 'Touchez pour le son', 'Tap for sound', 'Toca para el sonido'], ['عشوائي', 'Aléatoire', 'Random', 'Aleatorio'], ['الصق رابط يوتيوب', 'Collez un lien YouTube', 'Paste a YouTube link', 'Pega un enlace de YouTube'], ['تشغيل', 'Lire', 'Play', 'Reproducir'], ['الرابط غير صحيح', 'Lien invalide', 'Invalid link', 'Enlace no válido'], ['التالي', 'Suivant', 'Next', 'Siguiente'], ['السابق', 'Précédent', 'Previous', 'Anterior']]) {
+// ===== فيديوهات يوتيوب القصيرة: سحب مثل تيك توك، حسب بلد المشاهد =====
+for (const [ar, fr, en, es] of [['فيديوهات', 'Vidéos', 'Videos', 'Videos'], ['تعذر تحميل الفيديوهات', 'Impossible de charger les vidéos', 'Could not load videos', 'No se pudieron cargar los videos'], ['إعادة المحاولة', 'Réessayer', 'Retry', 'Reintentar'], ['جارٍ التحميل…', 'Chargement…', 'Loading…', 'Cargando…'], ['المنطقة', 'Région', 'Region', 'Región'], ['غير معروفة', 'Inconnue', 'Unknown', 'Desconocida']]) {
   FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es;
 }
 
-// يجلب القائمة ويحفظها مؤقتاً حتى لا نتجاوز حدود المواقع
-async function vCached(key, hours, url, pick) {
-  try { const c = JSON.parse(localStorage.getItem(key)); if (c && Date.now() - c.t < hours * 36e5) return c.list; } catch {}
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(r.status);
-  const list = pick(await r.json());
-  try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch {}
+const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// ---- المنطقة: من اتصال الإنترنت، بدون إذن الموقع ----
+let region = lsGet('region')?.cc || '';
+async function findRegion() {
+  const old = lsGet('region');
+  if (old && Date.now() - old.t < 6 * 36e5) return (region = old.cc);
+  for (const url of ['https://api.country.is/', 'https://get.geojs.io/v1/ip/country.json']) {
+    try {
+      const cc = (await (await fetch(url, { signal: AbortSignal.timeout(4000) })).json()).country;
+      if (/^[A-Z]{2}$/.test(cc)) { lsSet('region', { cc, t: Date.now() }); return (region = cc); }
+    } catch {}
+  }
+  return region;
+}
+const regionName = () => {
+  if (!region) return L('غير معروفة');
+  try { return new Intl.DisplayNames([lang], { type: 'region' }).of(region); } catch { return region; }
+};
+findRegion();
+
+// ---- خليط الفيديوهات ----
+const ARAB = 'DZ MA TN LY EG SD SA AE QA KW BH OM YE IQ SY JO LB PS MR'.split(' ');
+const HOME = { FR: 'FR', BE: 'FR', CH: 'FR', ES: 'ES', MX: 'ES', AR: 'ES', CO: 'ES', DE: 'DE', AT: 'DE', IT: 'IT', TR: 'TR', BR: 'BR', PT: 'BR' };
+// حصة كل مصدر من كل 100 فيديو. ASIA (صيني وهندي) قليلة جداً
+function shares(cc) {
+  if (ARAB.includes(cc)) return ['DZ', 'MA', 'TN'].includes(cc) ? { AR: 55, FR: 20, US: 20, ASIA: 5 } : { AR: 70, US: 25, ASIA: 5 };
+  if (HOME[cc]) return { [HOME[cc]]: 50, US: 25, AR: 20, ASIA: 5 };
+  return { US: 70, AR: 25, ASIA: 5 };
+}
+async function bucket(name) {
+  const key = 'yt2-' + name, c = lsGet(key);
+  if (c && Date.now() - c.t < 6 * 36e5) return c.list;
+  const list = ok(await sb.rpc('yt_feed', { b: name })) || [];
+  if (list.length) lsSet(key, { t: Date.now(), list });
   return list;
 }
-const vPage = () => 1 + Math.floor(Math.random() * 3);
-const vCat = () => V_CATS[Math.floor(Math.random() * V_CATS.length)];
-function pixabay(cat = vCat(), page = vPage()) {
-  return vCached(`vids-${cat}-${page}`, 24, `https://pixabay.com/api/videos/?key=${PIXABAY_KEY}&category=${cat}&page=${page}&per_page=30&safesearch=true`,
-    j => j.hits.map(x => { const v = x.videos.small.url ? x.videos.small : x.videos.tiny; return { src: v.url, poster: v.thumbnail, by: `${x.user} · Pixabay`, page: x.pageURL }; }));
-}
-function coverr(cat = vCat(), page = vPage() - 1) {
-  return vCached(`covr-${cat}-${page}`, 1, `https://api.coverr.co/videos?api_key=${COVERR_KEY}&urls=true&query=${cat}&page=${page}&page_size=20`,
-    j => j.hits.filter(x => x.urls?.mp4).map(x => ({ src: x.urls.mp4, poster: x.thumbnail || x.poster, by: 'Videos by Coverr', page: 'https://coverr.co' })));
-}
-// خليط من المصدرين، ولو تعطل أحدهما يكمل الآخر
-async function vBatch() {
-  const got = await Promise.allSettled([pixabay(), coverr()]);
-  const list = got.flatMap(r => r.value || []);
-  return mix(list.length ? list : await pixabay('nature', 1));
+// دفعة من 20 فيديو: كل مصدر حسب حصته، والذي لم تشاهده أولاً
+async function vBatch(used) {
+  const want = shares(await findRegion());
+  const names = Object.keys(want);
+  const got = await Promise.allSettled(names.map(bucket));
+  const seen = new Set(lsGet('yt-seen') || []);
+  const pools = {};
+  names.forEach((n, i) => {
+    const list = mix((got[i].value || []).filter(v => !used.has(v.id)));
+    pools[n] = [...list.filter(v => !seen.has(v.id)), ...list.filter(v => seen.has(v.id))];
+  });
+  const out = [];
+  for (const n of names) out.push(...pools[n].splice(0, Math.round(want[n] / 5)));
+  // لو نقص مصدر يكمل الباقي (ما عدا ASIA حتى تبقى قليلة)
+  const rest = mix(names.filter(n => n !== 'ASIA').flatMap(n => pools[n]));
+  out.push(...rest.slice(0, Math.max(0, 20 - out.length)));
+  out.forEach(v => used.add(v.id));
+  return mix(out);
 }
 
-// ===== YouTube Shorts =====
-const YT_TOPICS = ['funny', 'football', 'anime', 'cats', 'cars', 'gaming', 'food', 'مضحك', 'ترند'];
-const seconds = iso => { const [, h = 0, m = 0, sec = 0] = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; return h * 3600 + +m * 60 + +sec; };
-async function shorts() {
-  const topic = YT_TOPICS[Math.floor(Math.random() * YT_TOPICS.length)], key = `yt-shorts-${topic}`;
-  try { const c = JSON.parse(localStorage.getItem(key)); if (c && Date.now() - c.t < 864e5) return mix(c.list); } catch {}
-  const get = async url => { const r = await fetch(`https://www.googleapis.com/youtube/v3/${url}&key=${YT_KEY}`); if (!r.ok) throw new Error(r.status); return r.json(); };
-  const found = await get(`search?part=id&type=video&videoDuration=short&videoEmbeddable=true&safeSearch=strict&maxResults=50&q=${encodeURIComponent('#shorts ' + topic)}`);
-  // البحث لا يفرّق بين الفيديو والـ Short، فنأخذ ما مدته 3 دقائق أو أقل
-  const info = await get(`videos?part=contentDetails&id=${found.items.map(v => v.id.videoId).join(',')}`);
-  const list = info.items.filter(v => seconds(v.contentDetails.duration) <= 180).map(v => v.id);
-  try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch {}
-  return mix(list);
-}
-async function youtubePage() {
-  const stage = h('div', { className: 'ytstage' });
-  let list = [], at = 0, busy = false;
-  const play = () => stage.replaceChildren(h('iframe', { src: `https://www.youtube.com/embed/${list[at]}?autoplay=1&playsinline=1&rel=0&fs=0&loop=1&playlist=${list[at]}`, allow: 'autoplay; encrypted-media; picture-in-picture', title: 'YouTube' }));
-  const more = async () => {
-    const got = await shorts().catch(() => shorts());
-    list.push(...got.filter(id => !list.includes(id)));
-  };
-  const step = async d => {
-    if (busy || at + d < 0) return;
-    busy = true;
-    try {
-      if (at + d >= list.length) await more();
-      if (at + d < list.length && stage.isConnected) { at += d; play(); }
-    } catch { say('تعذر تحميل الفيديوهات'); }
-    busy = false;
-  };
-  // السحب يكون على الشريط السفلي، لأن مشغّل يوتيوب يأخذ اللمس لنفسه
-  let y = null;
-  const bar = h('div', { className: 'ytbar', onpointerdown: e => { y = e.clientY; }, onpointerup: e => { if (y !== null && Math.abs(e.clientY - y) > 30) step(e.clientY < y ? 1 : -1); y = null; } },
-    btn('السابق', () => step(-1)), btn('التالي', () => step(1)));
-  show(h('div', { className: 'vpage ytpage' }, h('div', { className: 'ythead' }, vTabs('yt')), stage, bar));
-  try { await more(); if (stage.isConnected && list.length) play(); } catch { say('تعذر تحميل الفيديوهات'); }
-}
-const vTabs = on => h('div', { className: 'vtabs' }, ib('back', 'رجوع', feed),
-  ...[['all', 'عشوائي', videosPage], ['yt', 'Shorts', youtubePage]].map(([id, label, run]) => h('button', { type: 'button', className: on === id ? 'chip on' : 'chip', textContent: label, onclick: run })));
-
-let vMuted = false; // الصوت مفتوح من البداية
+// ---- الصفحة ----
+const likesText = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
 async function videosPage() {
   chat = null; nav.hidden = false; tab(0);
   const box = h('div', { className: 'vfeed' });
-  const hint = h('small', { className: 'vhint', textContent: 'اضغط للصوت', hidden: true });
-  show(h('div', { className: 'vpage' }, box, h('div', { className: 'vtop' }, vTabs('all')), hint));
+  const note = h('div', { className: 'vnote' }, h('span', { textContent: 'جارٍ التحميل…' }));
+  show(h('div', { className: 'vpage' }, box, h('div', { className: 'vtop' }, ib('back', 'رجوع', feed)), note));
+  const used = new Set();
   let busy = false;
-  const seen = new Set();
-  // يشغّل الفيديو الظاهر فقط
+
+  const stop = s => { s.querySelector('iframe')?.remove(); s.classList.remove('paused'); };
+  const play = (s, v) => {
+    if (s.querySelector('iframe')) return;
+    const frame = h('iframe', { src: `https://www.youtube.com/embed/${v.id}?autoplay=1&playsinline=1&controls=0&rel=0&fs=0&loop=1&playlist=${v.id}&enablejsapi=1`, allow: 'autoplay; encrypted-media; picture-in-picture', title: 'YouTube' });
+    s.insertBefore(frame, s.querySelector('.vtouch'));
+    const seen = (lsGet('yt-seen') || []).filter(id => id !== v.id);
+    lsSet('yt-seen', [...seen, v.id].slice(-500));
+  };
   const watch = new IntersectionObserver(list => list.forEach(e => {
-    const v = e.target.firstChild;
+    const s = e.target;
+    if (!s.isConnected) return;
     if (e.intersectionRatio >= .6) {
-      if (!v.src) v.src = v.dataset.src;
-      v.muted = vMuted;
-      // إذا منع الجهاز التشغيل بالصوت يشتغل صامتاً، وضغطة واحدة تفتح الصوت
-      v.play().catch(err => { if (err.name !== 'NotAllowedError' || v.muted) return; v.muted = true; hint.hidden = false; v.play().catch(() => {}); });
-      if (!e.target.nextElementSibling?.nextElementSibling) more();
-    } else v.pause();
+      play(s, s.video);
+      if (!s.nextElementSibling?.nextElementSibling) more();
+    } else stop(s);
   }), { root: box, threshold: [0, .6] });
-  const slide = x => {
-    const v = h('video', { loop: true, playsInline: true, preload: 'none', poster: x.poster });
-    v.dataset.src = x.src;
-    v.onclick = () => { if (v.paused) return v.play(); vMuted = !v.muted; v.muted = vMuted; hint.hidden = true; };
-    const s = h('div', { className: 'vslide' }, v, h('a', { href: x.page, target: '_blank', rel: 'noopener', dir: 'ltr', textContent: x.by }));
+
+  const slide = v => {
+    const s = h('div', { className: 'vslide' });
+    // طبقة شفافة: السحب يغيّر الفيديو، والضغطة توقفه أو تشغله
+    const touch = h('div', { className: 'vtouch', onclick: () => {
+      const paused = s.classList.toggle('paused');
+      s.querySelector('iframe')?.contentWindow.postMessage(JSON.stringify({ event: 'command', func: paused ? 'pauseVideo' : 'playVideo', args: [] }), '*');
+    } });
+    s.append(h('img', { className: 'vposter', src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: '', loading: 'lazy' }), touch,
+      h('div', { className: 'vinfo' }, h('b', { dir: 'auto', textContent: v.by }), h('span', { dir: 'auto', textContent: v.title }), h('small', { textContent: '♥ ' + likesText(v.likes) })));
+    s.video = v;
     watch.observe(s);
     return s;
+  };
+  const fail = () => {
+    note.hidden = false;
+    note.replaceChildren(h('span', { textContent: 'تعذر تحميل الفيديوهات' }), btn('إعادة المحاولة', videosPage));
   };
   async function more() {
     if (busy) return;
     busy = true;
     try {
-      const list = (await vBatch()).filter(x => !seen.has(x.src));
-      list.forEach(x => seen.add(x.src));
-      if (box.isConnected) box.append(...list.map(slide));
-    } catch { say('تعذر تحميل الفيديوهات'); }
+      let list = await vBatch(used);
+      // انتهت القائمة: نعيدها من جديد
+      if (!list.length && used.size) { used.clear(); list = await vBatch(used); }
+      if (box.isConnected) {
+        if (list.length) { note.hidden = true; box.append(...list.map(slide)); }
+        else if (!box.children.length) fail();
+      }
+    } catch { if (!box.children.length) fail(); }
     busy = false;
   }
   more();

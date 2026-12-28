@@ -127,6 +127,7 @@ const seen = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? x
 const P = {
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 018 0v4',
   gear: 'M10 2h4l.5 3 2 1.200 2.900-1.100 2 3.500-2.400 2v2.800l2.400 2-2 3.500-2.900-1.100-2 1.200-.5 3h-4l-.5-3-2-1.200-2.900 1.100-2-3.500 2.400-2v-2.800l-2.400-2 2-3.500 2.900 1.100 2-1.200zM12 9a3 3 0 100 6 3 3 0 000-6z',
+  pin: 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.800 7 11 7 11zM12 12.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z',
   globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   palette: 'M12 3a9 9 0 100 18c2 0 2-1.500 1.500-2.500s0-2.500 1.500-2.500h2c2.500 0 4-1.500 4-4 0-5-4-9-9-9zM7.500 11h.01M10 7.500h.01M15 7.500h.01',
   logout: 'M10 4H4v16h6M9 12h11M16 8l4 4-4 4',
@@ -1281,6 +1282,7 @@ function settings() {
   const nameOf = (items, key) => L(items.find(x => x[0] === (document.documentElement.dataset[key] || ''))?.[1] || '');
   show(h('div', { className: 'page' }, topBar('الإعدادات', () => profile()),
     h('div', { className: 'glass menu' }, item('globe', 'اللغة', NAMES[lang], languagePage),
+    item('pin', 'المنطقة', regionName(), async () => { await findRegion(); settings(); }),
     item('palette', 'لون التطبيق', nameOf(THEMES, 'theme'), () => storePage('لون التطبيق', THEMES, 'theme')),
     item('photo', 'خلفية التطبيق', nameOf(SKINS, 'skin'), () => storePage('خلفية التطبيق', SKINS, 'skin')),
     item('lock', 'إعدادات الخصوصية', '', privacyPage),
