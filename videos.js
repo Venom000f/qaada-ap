@@ -78,7 +78,7 @@ async function videosPage() {
   const load = (s, muted) => {
     if (s.frame) return;
     const id = s.video.id;
-    s.frame = h('iframe', { src: `https://www.youtube.com/embed/${id}?autoplay=1&mute=${muted ? 1 : 0}&playsinline=1&controls=0&rel=0&fs=0&iv_load_policy=3&loop=1&playlist=${id}&enablejsapi=1`, allow: 'autoplay; encrypted-media; picture-in-picture', title: 'YouTube' });
+    s.frame = h('iframe', { src: `https://www.youtube.com/embed/${id}?autoplay=1&mute=${muted ? 1 : 0}&playsinline=1&controls=0&rel=0&fs=0&iv_load_policy=3&enablejsapi=1`, allow: 'autoplay; encrypted-media; picture-in-picture', title: 'YouTube' });
     s.needsSound = muted;
     // نطلب من المشغّل أن يخبرنا متى يصبح جاهزاً
     s.frame.onload = () => s.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
@@ -91,10 +91,10 @@ async function videosPage() {
     const next = s.nextElementSibling;
     [...box.children].forEach(o => {
       if (o !== s && o !== next) { o.frame?.remove(); o.frame = null; }
-      else if (o === next && o.frame) send(o, 'mute');
+      else if (o === next && o.frame) { send(o, 'mute'); send(o, 'pauseVideo'); send(o, 'seekTo', 0, true); }
       o.classList.remove('paused');
     });
-    if (s.frame) { send(s, 'seekTo', 0, true); sound(s); } else load(s, false);
+    if (s.frame) sound(s); else load(s, false);
     if (next) load(next, true);
     const seen = (lsGet('yt-seen') || []).filter(id => id !== s.video.id);
     lsSet('yt-seen', [...seen, s.video.id].slice(-500));
@@ -102,8 +102,14 @@ async function videosPage() {
   // المشغّل أصبح جاهزاً بعد السحب: نشغّل الصوت
   const heard = e => {
     if (!box.isConnected) return removeEventListener('message', heard);
-    const s = current;
-    if (s?.needsSound && e.source === s.frame?.contentWindow) { s.needsSound = false; sound(s); }
+    const s = [...box.children].find(o => o.frame && e.source === o.frame.contentWindow);
+    if (!s) return;
+    let state;
+    try { state = JSON.parse(e.data).info?.playerState; } catch {}
+    if (s !== current) { if (state === 1) { send(s, 'pauseVideo'); send(s, 'seekTo', 0, true); } return; }
+    if (s.needsSound) { s.needsSound = false; sound(s); }
+    // انتهى الفيديو: نعيده بدون قائمة تشغيل
+    if (state === 0) { send(s, 'seekTo', 0, true); send(s, 'playVideo'); }
   };
   addEventListener('message', heard);
   const watch = new IntersectionObserver(list => list.forEach(e => {
@@ -120,8 +126,7 @@ async function videosPage() {
       const paused = s.classList.toggle('paused');
       send(s, paused ? 'pauseVideo' : 'playVideo');
     } });
-    s.append(h('img', { className: 'vposter', src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: '', loading: 'lazy' }), touch,
-      h('div', { className: 'vinfo' }, h('b', { dir: 'auto', textContent: v.by }), h('span', { dir: 'auto', textContent: v.title }), h('small', { textContent: '♥ ' + likesText(v.likes) })));
+    s.append(h('img', { className: 'vposter', src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: '', loading: 'lazy' }), touch);
     s.video = v;
     watch.observe(s);
     return s;
