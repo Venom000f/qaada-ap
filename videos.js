@@ -72,29 +72,53 @@ async function videosPage() {
   const used = new Set();
   let busy = false;
 
-  const stop = s => { s.querySelector('iframe')?.remove(); s.classList.remove('paused'); };
-  const play = (s, v) => {
-    if (s.querySelector('iframe')) return;
-    const frame = h('iframe', { src: `https://www.youtube.com/embed/${v.id}?autoplay=1&playsinline=1&controls=0&rel=0&fs=0&loop=1&playlist=${v.id}&enablejsapi=1`, allow: 'autoplay; encrypted-media; picture-in-picture', title: 'YouTube' });
-    s.insertBefore(frame, s.querySelector('.vtouch'));
-    const seen = (lsGet('yt-seen') || []).filter(id => id !== v.id);
-    lsSet('yt-seen', [...seen, v.id].slice(-500));
+  // مشغّلان فقط: الحالي، والتالي يُحمَّل مسبقاً وهو يعمل بدون صوت حتى يبدأ فوراً عند السحب
+  let current = null;
+  const send = (s, func, ...args) => s.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+  const load = (s, muted) => {
+    if (s.frame) return;
+    const id = s.video.id;
+    s.frame = h('iframe', { src: `https://www.youtube.com/embed/${id}?autoplay=1&mute=${muted ? 1 : 0}&playsinline=1&controls=0&rel=0&fs=0&iv_load_policy=3&loop=1&playlist=${id}&enablejsapi=1`, allow: 'autoplay; encrypted-media; picture-in-picture', title: 'YouTube' });
+    s.needsSound = muted;
+    // نطلب من المشغّل أن يخبرنا متى يصبح جاهزاً
+    s.frame.onload = () => s.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
+    s.insertBefore(s.frame, s.querySelector('.vtouch'));
   };
+  const sound = s => { send(s, 'unMute'); send(s, 'playVideo'); };
+  const activate = s => {
+    if (current === s) return;
+    current = s;
+    const next = s.nextElementSibling;
+    [...box.children].forEach(o => {
+      if (o !== s && o !== next) { o.frame?.remove(); o.frame = null; }
+      else if (o === next && o.frame) send(o, 'mute');
+      o.classList.remove('paused');
+    });
+    if (s.frame) { send(s, 'seekTo', 0, true); sound(s); } else load(s, false);
+    if (next) load(next, true);
+    const seen = (lsGet('yt-seen') || []).filter(id => id !== s.video.id);
+    lsSet('yt-seen', [...seen, s.video.id].slice(-500));
+  };
+  // المشغّل أصبح جاهزاً بعد السحب: نشغّل الصوت
+  const heard = e => {
+    if (!box.isConnected) return removeEventListener('message', heard);
+    const s = current;
+    if (s?.needsSound && e.source === s.frame?.contentWindow) { s.needsSound = false; sound(s); }
+  };
+  addEventListener('message', heard);
   const watch = new IntersectionObserver(list => list.forEach(e => {
     const s = e.target;
-    if (!s.isConnected) return;
-    if (e.intersectionRatio >= .6) {
-      play(s, s.video);
-      if (!s.nextElementSibling?.nextElementSibling) more();
-    } else stop(s);
-  }), { root: box, threshold: [0, .6] });
+    if (!s.isConnected || e.intersectionRatio < .6) return;
+    activate(s);
+    if (!s.nextElementSibling?.nextElementSibling) more();
+  }), { root: box, threshold: [.6] });
 
   const slide = v => {
     const s = h('div', { className: 'vslide' });
     // طبقة شفافة: السحب يغيّر الفيديو، والضغطة توقفه أو تشغله
     const touch = h('div', { className: 'vtouch', onclick: () => {
       const paused = s.classList.toggle('paused');
-      s.querySelector('iframe')?.contentWindow.postMessage(JSON.stringify({ event: 'command', func: paused ? 'pauseVideo' : 'playVideo', args: [] }), '*');
+      send(s, paused ? 'pauseVideo' : 'playVideo');
     } });
     s.append(h('img', { className: 'vposter', src: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, alt: '', loading: 'lazy' }), touch,
       h('div', { className: 'vinfo' }, h('b', { dir: 'auto', textContent: v.by }), h('span', { dir: 'auto', textContent: v.title }), h('small', { textContent: '♥ ' + likesText(v.likes) })));
@@ -114,7 +138,7 @@ async function videosPage() {
       // انتهت القائمة: نعيدها من جديد
       if (!list.length && used.size) { used.clear(); list = await vBatch(used); }
       if (box.isConnected) {
-        if (list.length) { note.hidden = true; box.append(...list.map(slide)); }
+        if (list.length) { note.hidden = true; box.append(...list.map(slide)); if (current?.nextElementSibling) load(current.nextElementSibling, true); }
         else if (!box.children.length) fail();
       }
     } catch { if (!box.children.length) fail(); }
