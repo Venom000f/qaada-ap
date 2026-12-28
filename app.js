@@ -308,7 +308,7 @@ async function feed() {
     vip.forEach((p, i) => { list = list.filter(x => x.id !== p.id); list.splice(i * 20 + 4, 0, p); });
   }
   const ask = h('div', { className: 'ask', onclick: compose }, pic(me.avatar), h('span', { textContent: 'ما الجديد؟' }));
-  show(h('div', { className: 'threads' }, h('h1', { textContent: 'Lovia' }), storiesRow(), ask, ...await cards(list), !list.length && h('p', { className: 'page', textContent: 'لا توجد منشورات بعد' })));
+  show(h('div', { className: 'threads' }, h('h1', { className: 'homebar' }, 'Lovia', ib('play', 'فيديوهات', () => videosPage())), storiesRow(), ask, ...await cards(list), !list.length && h('p', { className: 'page', textContent: 'لا توجد منشورات بعد' })));
 }
 
 // نفس حساب السعر الموجود في دالة fon_boost بالسيرفر
