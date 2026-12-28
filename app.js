@@ -125,6 +125,11 @@ function setup(id) {
 
 const seen = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? x.target.play().catch(() => {}) : x.target.pause()), { threshold: .6 });
 const P = {
+  reply: 'M10 8V4l-7 7 7 7v-4c5 0 8 1.500 11 6-1-8-5-11-11-11z',
+  forward: 'M14 8V4l7 7-7 7v-4c-5 0-8 1.500-11 6 1-8 5-11 11-11z',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 018 0v4',
   gear: 'M10 2h4l.5 3 2 1.200 2.900-1.100 2 3.500-2.400 2v2.800l2.400 2-2 3.500-2.900-1.100-2 1.200-.5 3h-4l-.5-3-2-1.200-2.900 1.100-2-3.500 2.400-2v-2.800l-2.400-2 2-3.500 2.900 1.100 2-1.200zM12 9a3 3 0 100 6 3 3 0 000-6z',
   pin: 'M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.800 7 11 7 11zM12 12.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z',
@@ -518,7 +523,8 @@ function relPanel(u) {
     h('b', { textContent: 'اصنع علاقتك الخاصة' }), name, buy);
 }
 const notifOn = id => prefs(id).notif !== false;
-const bubbleOn = id => prefs(id).auto ?? prefs(id).notif ?? false;
+// مفعّلة تلقائياً (مع التطبيق الجديد) ما لم تُطفأ؛ التطبيق القديم يبقى كما كان حتى لا يفتح الإعدادات من نفسه
+const bubbleOn = id => prefs(id).auto ?? (window.Android?.canBubble ? notifOn(id) : prefs(id).notif ?? false);
 const FONT_NAMES = { '': 'الأساسي', serif: 'كلاسيكي', mono: 'آلة كاتبة', hand: 'خط اليد' };
 function chatSettings(u) {
   const page = h('div', { className: 'chatpage' });
@@ -533,7 +539,7 @@ function chatSettings(u) {
     page.replaceChildren(h('div', { className: 'page' }, topBar('إعدادات المحادثة', close),
       h('div', { className: 'glass menu' },
         toggle('bell', 'الإشعارات', notifOn(u.id), on => { savePrefs(u.id, { notif: on, auto: bubbleOn(u.id) }); window.Android?.mute?.(u.id, !on); }),
-        toggle('bubbles', 'فقاعة تلقائية', bubbleOn(u.id), on => { savePrefs(u.id, { auto: on }); if (on && !window.Android) say('هذا الخيار يعمل في تطبيق أندرويد فقط'); })),
+        toggle('bubbles', 'فقاعة تلقائية', bubbleOn(u.id), on => { savePrefs(u.id, { auto: on }); window.Android?.friend?.(u.id, u.avatar || '', on); if (on && !window.Android) say('هذا الخيار يعمل في تطبيق أندرويد فقط'); })),
       h('div', { className: 'glass menu' },
         row('heart', 'من يكون بالنسبة لك', relOf(p)?.[1] || 'بدون', () => relPanel(u)),
         row('palette', 'ثيم المحادثة', theme || '', () => themePanel(u)),
@@ -725,6 +731,7 @@ function bubble(m, reacts = [], all = []) {
   if (m.body === '::del::') { p.id = 'm' + m.id; p.classList.add('gone'); p.textContent = L(GONE); return p; }
   const kind = m.body.slice(0, 7), url = m.body.slice(7);
   const safe = url.startsWith(`${SUPABASE_URL}/storage/v1/object/public/media/`);
+  if (kind === '::sty::' || (kind === '::img::' && safe)) p.classList.add('media'); // الصور بدون إطار
   if (kind === '::img::' && safe) {
     // لمسة قصيرة تفتح الصورة، أما الضغط المطوّل والسحب فللقائمة والرد
     let at = 0, sx = 0, sy = 0;
@@ -814,52 +821,59 @@ function viewImage(src) {
 }
 function messageMenu(m, reacts) {
   if (document.querySelector('.sheet')) return;
-  const mine = m.sender === me.id, isText = !/^::(img|aud)::/.test(m.body);
+  const mine = m.sender === me.id, isText = !/^::(img|aud|sty)::/.test(m.body);
   const sheet = h('div', { className: 'sheet' });
   const born = Date.now();
   // رفع الإصبع بعد الضغط المطوّل لا يغلق القائمة
   sheet.onclick = e => { if (e.target === sheet && Date.now() - born > 500) sheet.remove(); };
-  const box = h('form', { className: 'support', onsubmit: e => e.preventDefault() });
+  const box = h('form', { className: 'support mmenu', onsubmit: e => e.preventDefault() });
   const done = async request => { ok(await request); sheet.remove(); load(); };
-  const current = reacts.find(r => r.user_id === me.id)?.emoji;
-  box.append(h('div', { className: 'emojis' }, ...['❤️', '😂', '😮', '😢', '👍', '🔥'].map(emoji => h('button', { type: 'button', textContent: emoji, className: emoji === current ? 'on' : '', onclick: () => done(emoji === current
-    ? sb.from('message_reactions').delete().match({ message_id: m.id, user_id: me.id })
-    : sb.from('message_reactions').upsert({ message_id: m.id, user_id: me.id, emoji })) }))));
-  const act = (label, fn) => box.append(Object.assign(btn(label, fn), { className: 'tier' }));
-  act('رد', () => { sheet.remove(); setReply(m); });
-  if (isText) act('نسخ', async () => {
-    try { await navigator.clipboard.writeText(m.body); }
-    catch { const t = h('textarea', { value: m.body }); document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
-    sheet.remove(); say('تم النسخ');
-  });
-  if (mine && isText) act('تعديل', () => {
-    const input = h('input', { dir: 'auto', value: m.body, maxLength: 2000 });
-    box.replaceChildren(input, Object.assign(btn('حفظ', () => { const body = input.value.trim(); if (body) done(sb.rpc('msg_edit', { mid: m.id, new_body: body })); }), { className: 'tier' }));
-    input.focus();
-  });
-  if (mine) act('حذف', () => box.replaceChildren(h('b', { textContent: 'حذف الرسالة عند الطرفين؟' }),
-    Object.assign(btn('حذف', () => done(sb.rpc('msg_unsend', { mid: m.id }))), { className: 'tier red' }),
-    Object.assign(btn('إغلاق', () => sheet.remove()), { className: 'tier' })));
-  act('المزيد', () => {
-    box.replaceChildren(h('b', { textContent: 'المزيد' }));
-    act('تعيين تذكير', () => {
-      box.replaceChildren(h('b', { textContent: 'تعيين تذكير' }));
-      const set = at => { saveReminders([...reminders(), { at, text: msgText(m), from: chat }]); sheet.remove(); say('تم ضبط التذكير'); };
-      for (const [label, hours] of [['بعد ساعة', 1], ['بعد 3 ساعات', 3], ['غداً', 24]]) act(label, () => set(Date.now() + hours * 36e5));
-      const when = h('input', { type: 'datetime-local' });
-      box.append(when);
-      act('حفظ', () => { const at = new Date(when.value).getTime(); if (at > Date.now()) set(at); else say('اختر وقتاً في المستقبل'); });
+  const group = () => { const g = h('div', { className: 'mgroup' }); box.append(g); return g; };
+  const act = (g, label, name, fn, danger) => g.append(h('button', { type: 'button', className: danger ? 'mact danger' : 'mact', onclick: fn }, h('b', { textContent: label }), icon(name)));
+  const step = title => box.replaceChildren(h('i', { className: 'grab' }), h('b', { textContent: title }));
+  const main = () => {
+    const current = reacts.find(r => r.user_id === me.id)?.emoji;
+    box.replaceChildren(h('i', { className: 'grab' }), h('div', { className: 'emojis' }, ...['❤️', '😂', '😮', '😢', '👍', '🔥'].map(emoji => h('button', { type: 'button', textContent: emoji, className: emoji === current ? 'on' : '', onclick: () => done(emoji === current
+      ? sb.from('message_reactions').delete().match({ message_id: m.id, user_id: me.id })
+      : sb.from('message_reactions').upsert({ message_id: m.id, user_id: me.id, emoji })) }))));
+    const g = group();
+    act(g, 'رد', 'reply', () => { sheet.remove(); setReply(m); });
+    if (isText) act(g, 'نسخ', 'copy', async () => {
+      try { await navigator.clipboard.writeText(m.body); }
+      catch { const t = h('textarea', { value: m.body }); document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+      sheet.remove(); say('تم النسخ');
     });
-    act(m.pinned ? 'إلغاء التثبيت' : 'تثبيت', () => done(sb.rpc('msg_pin', { mid: m.id, pin: !m.pinned })));
-    act('تحويل', async () => {
+    if (mine && isText) act(g, 'تعديل', 'edit', () => {
+      step('تعديل');
+      const input = h('input', { dir: 'auto', value: m.body, maxLength: 2000 });
+      box.append(input, Object.assign(btn('حفظ', () => { const body = input.value.trim(); if (body) done(sb.rpc('msg_edit', { mid: m.id, new_body: body })); }), { className: 'tier' }));
+      input.focus();
+    });
+    act(g, 'تحويل', 'forward', async () => {
       const friends = (await relations()).filter(r => r.accepted).map(r => r.a === me.id ? r.to : r.from);
-      box.replaceChildren(h('b', { textContent: 'تحويل إلى' }), ...friends.map(u => {
+      step('تحويل إلى');
+      box.append(...friends.map(u => {
         const send_ = btn('إرسال', async () => { send_.disabled = true; ok(await sb.from('messages').insert({ receiver: u.id, body: m.body })); send_.textContent = '✓'; load(); });
         return row(u, send_);
       }));
     });
-  });
-  sheet.append(box); document.body.append(sheet);
+    act(g, m.pinned ? 'إلغاء التثبيت' : 'تثبيت', 'pin', () => done(sb.rpc('msg_pin', { mid: m.id, pin: !m.pinned })));
+    act(g, 'تعيين تذكير', 'clock', () => {
+      step('تعيين تذكير');
+      const set = at => { saveReminders([...reminders(), { at, text: msgText(m), from: chat }]); sheet.remove(); say('تم ضبط التذكير'); };
+      const times = group();
+      for (const [label, hours] of [['بعد ساعة', 1], ['بعد 3 ساعات', 3], ['غداً', 24]]) act(times, label, 'clock', () => set(Date.now() + hours * 36e5));
+      const when = h('input', { type: 'datetime-local' });
+      box.append(when, Object.assign(btn('حفظ', () => { const at = new Date(when.value).getTime(); if (at > Date.now()) set(at); else say('اختر وقتاً في المستقبل'); }), { className: 'tier' }));
+    });
+    if (mine) act(group(), 'حذف', 'trash', () => {
+      step('حذف الرسالة عند الطرفين؟');
+      const g2 = group();
+      act(g2, 'حذف', 'trash', () => done(sb.rpc('msg_unsend', { mid: m.id })), true);
+      act(g2, 'إلغاء', 'back', main);
+    }, true);
+  };
+  main(); sheet.append(box); document.body.append(sheet);
 }
 const msgText = m => m.body === '::del::' ? L(GONE) : m.body.startsWith('::img::') ? '📷' : m.body.startsWith('::aud::') ? '🎤' : m.body.startsWith('::sty::') ? '📖' : m.body.slice(0, 80);
 // صورة مصغّرة للرسالة المردود عليها
@@ -1438,16 +1452,18 @@ async function badgeAvatar(u, n) {
 async function warmBadges() {
   for (const r of await relations()) {
     const u = r.a === me.id ? r.to : r.from;
-    if (!r.accepted || !bubbleOn(u.id)) continue;
+    if (!r.accepted) continue;
+    window.Android.friend?.(u.id, u.avatar || '', bubbleOn(u.id)); // ليعرفه التطبيق وهو مغلق
+    if (!bubbleOn(u.id)) continue;
     keep('u-' + u.id, u);
-    for (let n = 1; n <= 5; n++) await badgeAvatar(u, n);
+    for (let n = 1; n <= 3; n++) await badgeAvatar(u, n);
   }
 }
 const badgeKey = () => 'badged-' + me.id;
 const bubbleOpen = () => { try { return Date.now() - Number(localStorage.getItem('bubble-open')) < 2500; } catch { return false; } };
 let autoRun = 0;
 async function autoBubble(id, msg) {
-  if (!window.Android?.bubble || document.visibilityState !== 'hidden' || document.documentElement.classList.contains('bubble') || !bubbleOn(id) || bubbleOpen()) return;
+  if (!window.Android?.bubble || document.visibilityState !== 'hidden' || document.documentElement.classList.contains('bubble') || !bubbleOn(id) || bubbleOpen() || (window.Android.canBubble && !window.Android.canBubble())) return;
   const run = ++autoRun;
   if (lastRead(id) === null && msg) markRead(id, msg - 1);
   const [u, got] = await Promise.all([
