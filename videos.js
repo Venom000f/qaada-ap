@@ -29,12 +29,18 @@ findRegion();
 // ---- خليط الفيديوهات ----
 const ARAB = 'DZ MA TN LY EG SD SA AE QA KW BH OM YE IQ SY JO LB PS MR'.split(' ');
 const HOME = { FR: 'FR', BE: 'FR', CH: 'FR', ES: 'ES', MX: 'ES', AR: 'ES', CO: 'ES', DE: 'DE', AT: 'DE', IT: 'IT', TR: 'TR', BR: 'BR', PT: 'BR' };
-// حصة كل مصدر من كل 100 فيديو. ASIA (صيني وهندي) قليلة جداً
+// حصة كل مصدر من كل 100 فيديو (بدون مصدر ASIA)
 function shares(cc) {
-  if (ARAB.includes(cc)) return ['DZ', 'MA', 'TN'].includes(cc) ? { AR: 55, FR: 20, US: 20, ASIA: 5 } : { AR: 70, US: 25, ASIA: 5 };
-  if (HOME[cc]) return { [HOME[cc]]: 50, US: 25, AR: 20, ASIA: 5 };
-  return { US: 70, AR: 25, ASIA: 5 };
+  if (ARAB.includes(cc)) return ['DZ', 'MA', 'TN'].includes(cc) ? { AR: 60, FR: 20, US: 20 } : { AR: 75, US: 25 };
+  if (HOME[cc]) return { [HOME[cc]]: 55, US: 25, AR: 20 };
+  return { US: 75, AR: 25 };
 }
+// حذف الفيديوهات الهندية (والأوردو والآسيوية): بالحروف، أو بكلمات هندية مكتوبة بحروف لاتينية، أو باسم القناة
+const BAD_SCRIPT = /[\u0900-\u0DFF\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u0679\u0688\u0691\u06BA\u06C1\u06D2]/;
+const BAD_WORDS = /(^|[^a-z])(hindi|indian?|desi|bhoot|bhootiya|bhai|bhabhi|ghar|wala|wali|dhasu|pyaar|pyar|shaadi|paisa|kahani|dosti|yaar|sasural|saas|bahu|bollywood|bhojpuri|punjabi|haryanvi|tamil|telugu|pakistani?|bangla)(?![a-z])/i;
+const BLOCKED = ['PK DHASU ORIGINAL'];
+const wanted = v => { const t = `${v.by} ${v.title}`; return !BLOCKED.includes(v.by) && !BAD_SCRIPT.test(t) && !BAD_WORDS.test(t); };
+
 async function bucket(name) {
   const key = 'yt3-' + name, c = lsGet(key);
   if (c && Date.now() - c.t < 36e5) return c.list;
@@ -50,7 +56,7 @@ async function vBatch(used) {
   const seen = new Set(lsGet('yt-seen') || []);
   const pools = {};
   names.forEach((n, i) => {
-    const list = mix((got[i].value || []).filter(v => !used.has(v.id)));
+    const list = mix((got[i].value || []).filter(v => !used.has(v.id) && wanted(v)));
     pools[n] = [...list.filter(v => !seen.has(v.id)), ...list.filter(v => seen.has(v.id))];
   });
   const out = [];
