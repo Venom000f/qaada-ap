@@ -101,7 +101,7 @@ function viewStories(list, i = 0) {
   const sendTo = async (title, label, done, note) => {
     stop();
     const list = await friends();
-    const rows = list.map(u => { const b = el('button', 'pill', async () => { b.disabled = true; await msg(u.id, '::sty::' + s.id); await msg(u.id, note); b.textContent = done; b.classList.add('done'); }); b.textContent = label; return person(u, b); });
+    const rows = list.map(u => { const b = el('button', 'pill', async () => { b.disabled = true; await msg(u.id, '::sty::' + s.id); if (note) await msg(u.id, note); b.textContent = done; b.classList.add('done'); }); b.textContent = label; return person(u, b); });
     const find = h('input', { type: 'search', placeholder: T('بحث', 'Rechercher'), oninput: () => rows.forEach((r, i) => r.hidden = !list[i].username.toLowerCase().includes(find.value.toLowerCase())) });
     sheet(title, find, ...(rows.length ? rows : [none()]));
   };
@@ -141,7 +141,7 @@ function viewStories(list, i = 0) {
       item('users', T('قائمة المقرّبين', 'Liste d’amis proches'), closeList),
       item('trash', T('حذف', 'Supprimer'), () => sheet(T('حذف هذه القصة؟', 'Supprimer cette story ?'), item('trash', T('حذف', 'Supprimer'), drop, 'danger'), item('x', T('إلغاء', 'Annuler'), shut)), 'danger'));
     foot.append(act('users', T('النشاط', 'Activité'), activity),
-      act('send', T('إرسال', 'Envoyer'), () => sendTo(T('إرسال إلى', 'Envoyer à'), T('إرسال', 'Envoyer'), T('تم', 'Envoyé'), '📖 شاهد قصتي')),
+      act('send', T('إرسال', 'Envoyer'), () => sendTo(T('إرسال إلى', 'Envoyer à'), T('إرسال', 'Envoyer'), T('تم', 'Envoyé'), '')),
       act('boost', T('بوست', 'Booster'), boost),
       act('at', T('منشن', 'Mentionner'), () => sendTo(T('الإشارة إلى', 'Mentionner'), T('إشارة', 'Mentionner'), T('تم', 'Mentionné'), '🏷️ أشرت إليك في قصتي')),
       act('dots', T('المزيد', 'Plus'), more));

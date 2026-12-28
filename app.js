@@ -34,7 +34,11 @@ const h = (t, p = {}, ...c) => {
 };
 const say = t => { $('#toast').textContent = L(t); $('#toast').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('#toast').hidden = true, 4000); };
 const ok = r => { if (r.error) { say(r.error.code === '23505' ? 'موجود مسبقاً' : r.error.message); throw r.error; } return r.data; };
-const show = (...c) => view.replaceChildren(...c);
+const show = (...c) => {
+  // إذا غادرنا المحادثة بأي طريقة يرجع الشريط السفلي
+  if (chat && !c[0]?.classList?.contains('chat')) { chat = null; nav.hidden = false; }
+  view.replaceChildren(...c);
+};
 const tab = i => [...nav.children].forEach((b, j) => b.classList.toggle('on', i === j));
 const btn = (textContent, onclick) => h('button', { type: 'button', textContent, onclick });
 const NOPIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#1877ff"/><circle cx="50" cy="39" r="17" fill="#fff"/><path d="M19 79c2-17 15-21 31-21s29 4 31 21c-9 7-53 7-62 0z" fill="#fff"/></svg>');
@@ -1025,7 +1029,7 @@ async function profile(u = me, src = 'profile') {
   ]);
   if (own) Object.assign(full, { avatar: me.avatar, wallpaper: me.wallpaper });
   const locked = !own && full.is_private && !mine.length;
-  const posts = all.filter(p => !p.highlight);
+  const posts = bySaved(all.filter(p => !p.highlight), u.id === me.id ? me.grid : u.grid);
   const shared = !own && !locked && full.show_fon ? (await sb.rpc('fon_public', { who: u.id })).data : null;
   const fon = own ? h('button', { type: 'button', className: 'fon', onclick: wallet }, coin(), `${short(ok(await sb.rpc('fon_balance')))} FON`)
     : shared != null && h('div', { className: 'fon' }, coin(), `${short(shared)} FON`);
@@ -1041,7 +1045,10 @@ async function profile(u = me, src = 'profile') {
   const stat = (n, t) => h('div', {}, h('b', { textContent: n }), h('small', { textContent: t }));
 
   let actions;
-  if (own) actions = [btn('تعديل الملف', editProfile), btn('🎬 استوديو Lovia', studio)];
+  if (own) {
+    const videos = me.pro ? (await sb.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', me.id).eq('video', true)).count : 0;
+    actions = [btn('تعديل الملف', editProfile), ...(videos >= 3 ? [btn('🎬 استوديو Lovia', studio)] : [])];
+  }
   else {
     const ask = { requester: me.id, target: u.id };
     const asked = locked && ok(await sb.from('follow_requests').select().match(ask)).length;
@@ -1087,7 +1094,7 @@ async function profile(u = me, src = 'profile') {
   show(h('div', { className: 'profile' },
     cover, corner,
     h('div', { className: 'info' }, pic(full.avatar),
-      named(h('h2', { dir: 'auto', textContent: (full.display_name || full.username) + (full.is_private ? ' 🔒' : '') }), u.id), h('div', { className: 'glass' }, !locked && badgeRow(full), fon,
+      named(h('h2', { dir: 'auto', textContent: (full.display_name || full.username) + (full.is_private ? ' 🔒' : ''), style: 'font-family:' + fontOf(full) }), u.id), /^https?:\/\//i.test(full.link || '') ? h('a', { className: 'plink', href: full.link, target: '_blank', rel: 'noopener', textContent: full.link.replace(/^https?:\/\//i, ''), dir: 'ltr' }) : '', h('div', { className: 'glass' }, !locked && badgeRow(full), fon,
       !locked && full.bio && h('p', { dir: 'auto', textContent: full.bio }),
       h('div', { className: 'stats' }, !locked && stat(posts.length, 'منشور'), stat(followers, 'متابِع'), stat(following, 'يتابع'))),
       h('div', { className: 'acts' }, ...actions.filter(Boolean))),
@@ -1095,27 +1102,95 @@ async function profile(u = me, src = 'profile') {
   fill(posts, first);
 }
 
+const NAME_FONTS = { '': ['Normal', 'inherit'], pacifico: ['Pacifico', "'Pacifico', cursive"], caveat: ['Caveat', "'Caveat', cursive"], playfair: ['Playfair', "'Playfair Display', serif"], lobster: ['Lobster', "'Lobster', cursive"], cairo: ['Cairo', "'Cairo', sans-serif"] };
+const FONT_PRICE = 500; // سعر الخط الواحد
+const fontOf = u => NAME_FONTS[u.name_font]?.[1] || 'inherit';
+Object.assign(FR, Object.fromEntries(`تغيير نمط الاسم=Changer le style du nom|شراء=Acheter|الخاصية لم تُفعّل بعد=Fonction pas encore activée|الروابط=Liens|إضافة رابط=Ajouter un lien|البنرات=Bannières|غيّر صورة خلفية ملفك=Changez l’image de fond du profil|الجنس=Genre|أفضل عدم الإجابة=Préfère ne pas répondre|ذكر=Homme|أنثى=Femme|إعادة ترتيب الشبكة=Réorganiser la grille|المس منشورين لتبديل مكانهما=Touchez deux publications pour les échanger|ملف منشأ بالذكاء الاصطناعي=Profil généré par l’IA|فعّلها إذا كان ملفك يمثل شخصاً أنشأه الذكاء الاصطناعي=Ajoutez cette mention si votre profil représente une personne générée par l’IA.|التحويل إلى حساب احترافي=Passer à un compte professionnel|ضروري لاستوديو Lovia=Nécessaire pour le Studio Lovia`.split('|').map(v => v.split('='))));
+const bySaved = (list, order) => { const at = p => (order || []).indexOf(p.id); return list.sort((x, y) => at(x) - at(y)); };
+async function reorderGrid() {
+  const list = bySaved(ok(await sb.from('posts').select(POSTS).eq('user_id', me.id).order('created_at', { ascending: false })).filter(p => !p.highlight), me.grid);
+  let first = null;
+  const grid = h('div', { className: 'grid' });
+  const draw = () => grid.replaceChildren(...list.map((p, i) => h('button', { type: 'button', className: i === first ? 'picked' : '', onclick: async () => {
+    if (first === null) { first = i; return draw(); }
+    [list[first], list[i]] = [list[i], list[first]]; first = null; draw();
+    const order = list.map(v => v.id), r = await sb.from('profiles').update({ grid: order }).eq('id', me.id);
+    if (r.error) say(L('الخاصية لم تُفعّل بعد')); else me.grid = order;
+  } }, photoOf(p))));
+  draw();
+  show(h('div', { className: 'page' }, topBar('إعادة ترتيب الشبكة', editProfile), h('small', { textContent: L('المس منشورين لتبديل مكانهما') }), grid));
+}
 function editProfile() {
   const name = h('input', { value: me.display_name || '', maxLength: 30 });
   const user = h('input', { value: me.username, minLength: 2, maxLength: 20, required: true });
   const bio = h('textarea', { value: me.bio || '', maxLength: 190, rows: 3, dir: 'auto' });
   const picker = () => h('input', { type: 'file', accept: 'image/*', hidden: true });
   const avatar = picker(), wall = picker();
-  const face = h('div', {}, pic(me.avatar));
+  const face = h('div', { className: 'eface' }, pic(me.avatar));
   avatar.onchange = () => avatar.files[0] && face.replaceChildren(pic(URL.createObjectURL(avatar.files[0])));
-  const change = (text, input) => { const b = btn(text, () => input.click()); b.className = 'link'; wall.onchange = () => wall.files[0] && say(wall.files[0].name); return b; };
-  const done = h('button', { textContent: 'حفظ' });
-  show(h('form', { className: 'page', onsubmit: async e => {
+  wall.onchange = () => wall.files[0] && say(wall.files[0].name);
+  let font = me.name_font || '';
+  const preview = h('div', { className: 'ename', dir: 'auto', textContent: me.display_name || me.username });
+  preview.style.fontFamily = fontOf(me);
+  name.oninput = () => { preview.textContent = name.value || me.username; };
+  const chips = h('div', { className: 'chips' });
+  const owns = id => !id || (me.owned_fonts || []).includes(id);
+  let pick = font;
+  const buy = btn('', async () => {
+    const id = pick; buy.disabled = true;
+    const r = await sb.rpc('fon_font', { font: id });
+    buy.disabled = false;
+    if (r.error) return say(r.error.code === 'PGRST202' ? L('الخاصية لم تُفعّل بعد') : r.error.message);
+    if (!r.data) return say('رصيدك غير كاف');
+    me.owned_fonts = [...(me.owned_fonts || []), id]; font = id; drawChips();
+  });
+  buy.className = 'unlock';
+  const drawChips = () => {
+    chips.replaceChildren(...Object.entries(NAME_FONTS).map(([id, [label, family]]) => {
+      const b = h('button', { type: 'button', className: id === pick ? 'on' : '', textContent: (owns(id) ? '' : '🔒 ') + label, onclick: () => {
+        pick = id; if (owns(id)) font = id;   // الخط المقفل للمعاينة فقط حتى تشتريه
+        preview.style.fontFamily = family; drawChips();
+      } });
+      b.style.fontFamily = family;
+      return b;
+    }));
+    buy.hidden = owns(pick);
+    buy.textContent = `${L('شراء')} ${NAME_FONTS[pick]?.[0]} · ${cut(FONT_PRICE)} FON`;
+  };
+  drawChips();
+  sb.from('font_owned').select('font').then(({ data }) => { if (data) { me.owned_fonts = data.map(v => v.font); drawChips(); } });
+  const styles = h('details', { className: 'fontpick' }, h('summary', {}, h('span', { textContent: L('تغيير نمط الاسم') }), h('i', { textContent: '›' })), chips, buy);
+  const link = h('input', { type: 'url', value: me.link || '', placeholder: 'https://', maxLength: 200, dir: 'ltr', hidden: !me.link });
+  const addLink = h('button', { type: 'button', className: 'erow', onclick: () => { link.hidden = false; link.focus(); } }, h('b', { textContent: L('الروابط') }), h('small', { textContent: L('إضافة رابط') }));
+  const nav_ = (title, note, run) => h('button', { type: 'button', className: 'erow', onclick: run }, h('span', {}, h('b', { textContent: L(title) }), h('small', { textContent: L(note) })), h('i', { textContent: '›' }));
+  const gender = h('select', {}, ...[['', 'أفضل عدم الإجابة'], ['m', 'ذكر'], ['f', 'أنثى']].map(([value, t]) => h('option', { value, textContent: L(t), selected: value === (me.gender || '') })));
+  const toggle = (title, note, checked, cls) => { const i = h('input', { type: 'checkbox', className: 'sw', checked: !!checked }); return [h('label', { className: 'erow ' + cls }, h('span', {}, h('b', { textContent: L(title) }), h('small', { textContent: L(note) })), i), i]; };
+  const [aiRow, ai] = toggle('ملف منشأ بالذكاء الاصطناعي', 'فعّلها إذا كان ملفك يمثل شخصاً أنشأه الذكاء الاصطناعي', me.ai_profile, '');
+  const [proRow, pro] = toggle('التحويل إلى حساب احترافي', 'ضروري لاستوديو Lovia', me.pro, 'blue');
+  const done = h('button', { textContent: 'حفظ', className: 'esave' });
+  show(h('form', { className: 'page eprofile', onsubmit: async e => {
     e.preventDefault(); done.disabled = true;
     try {
       const v = { display_name: name.value.trim() || null, username: user.value.trim(), bio: bio.value.trim() || null };
       if ((v.username !== me.username || v.display_name !== (me.display_name || null)) && !ok(await sb.rpc('fon_rename'))) return say('رصيدك غير كاف');
       if (avatar.files[0]) v.avatar = (await up(avatar.files[0])).url;
       if (wall.files[0]) v.wallpaper = (await up(wall.files[0])).url;
-      ok(await sb.from('profiles').update(v).eq('id', me.id)); Object.assign(me, v); profile();
+      const more = { name_font: font || null, link: link.value.trim() || null, gender: gender.value || null, ai_profile: ai.checked, pro: pro.checked };
+      const r = await sb.from('profiles').update({ ...v, ...more }).eq('id', me.id);
+      if (r.error && /column|PGRST204|42703/i.test(r.error.message + r.error.code)) {
+        ok(await sb.from('profiles').update(v).eq('id', me.id));
+        say('حُفظ الأساسي فقط. شغّل ملف lovia.sql في Supabase');
+      } else { ok(r); Object.assign(v, more); }
+      Object.assign(me, v); profile();
     } finally { done.disabled = false; }
-  } }, topBar('تعديل الملف', () => profile()), face, change('تغيير الصورة', avatar), change('تغيير الخلفية', wall),
-    h('small', { textContent: `${L('تغيير الاسم يكلف')} ${cut(100)} FON` }), h('label', {}, 'الاسم', name), h('label', {}, 'اسم المستخدم', user), h('label', {}, 'النبذة', bio), done, avatar, wall));
+  } }, topBar('تعديل الملف', () => profile()), face, preview,
+    Object.assign(btn('تغيير الصورة', () => avatar.click()), { className: 'link' }),
+    h('label', {}, 'الاسم', name, h('small', { className: 'namecost', textContent: `${L('تغيير الاسم يكلف')} ${cut(100)} FON` })), styles,
+    h('label', {}, 'اسم المستخدم', user), h('label', {}, 'النبذة', bio), addLink, link,
+    nav_('البنرات', 'غيّر صورة خلفية ملفك', () => wall.click()),
+    h('label', {}, L('الجنس'), gender),
+    nav_('إعادة ترتيب الشبكة', 'المس منشورين لتبديل مكانهما', () => reorderGrid()),
+    aiRow, proRow, done, avatar, wall));
 }
 
 const THEMES = [['light', 'صباحي', '☀️', 0], ['dark', 'ليلي', '🌙', 0], ['nature', 'الطبيعة', '🌿', 250], ['ocean', 'المحيط', '🌊', 250], ['love', 'الحب', '❤️', 250]];
