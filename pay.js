@@ -45,7 +45,11 @@ function paySheet([coins, amount]) {
   pay.onclick = async () => {
     pay.disabled = true;
     const { data, error } = await sb.functions.invoke('pay', { body: { coins, method: way } });
-    if (error || !data?.url) { pay.disabled = false; return say('تعذر فتح صفحة الدفع'); }
+    if (error || !data?.url) {
+      pay.disabled = false;
+      const res = error?.context, info = await res?.clone?.().json().catch(() => null);
+      return say(`${L('تعذر فتح صفحة الدفع')} [${res?.status || error?.name || '?'}: ${info?.error || info?.message || error?.message || ''}]`);
+    }
     location.href = data.url;
   };
   mark();
