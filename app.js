@@ -231,9 +231,10 @@ const coin = () => h('img', { className: 'fn coinimg', src: 'coin.png', alt: 'FO
 const PACKS = [['70', '150'], ['350', '700'], ['700', '1,400'], ['1,400', '2,750'], ['3,500', '6,800'], ['7,000', '13,500']];
 function buyCoins() {
   let price = PACKS[0][1];
-  const go = h('button', { type: 'button', className: 'buygo', textContent: `شحن · ${price} DA`, onclick: () => say('الدفع غير متاح بعد') });
+  let pick = 0;
+  const go = h('button', { type: 'button', className: 'buygo', textContent: `شحن · ${price} DA`, onclick: () => paySheet(PACKS[pick].map(v => Number(v.replace(/,/g, '')))) });
   const cards = PACKS.map(([n, p], i) => h('button', { type: 'button', className: i ? 'buypack' : 'buypack on', onclick: () => {
-    cards.forEach((c, j) => c.classList.toggle('on', j === i)); price = p; go.textContent = `شحن · ${price} DA`;
+    cards.forEach((c, j) => c.classList.toggle('on', j === i)); price = p; pick = i; go.textContent = `شحن · ${price} DA`;
   } }, coin(), h('b', { textContent: n }), h('small', { textContent: p + ' DA' })));
   show(h('div', { className: 'page' }, topBar('شراء العملات', () => profile()), h('div', { className: 'buygrid' }, ...cards), go));
 }

@@ -6,7 +6,7 @@ for (const [ar, fr, en, es] of [
   ['تم الدفع، ستصل العملات خلال لحظات','Paiement reçu, vos pièces arrivent','Payment received, coins on the way','Pago recibido, tus monedas llegan'], ['لم يتم الدفع','Paiement non effectué','Payment not completed','Pago no completado']
 ]) { FR[ar] = fr; EN[ar] = en; ES[ar] = es; }
 
-const PACKS = [[70, 150], [350, 700], [700, 1400], [1400, 2750], [3500, 6800], [7000, 13500]];
+const PAY_PACKS = [[70, 150], [350, 700], [700, 1400], [1400, 2750], [3500, 6800], [7000, 13500]];
 const WAYS = [['edahabia', 'الذهبية', 'بريد الجزائر', '💳', '#e8b023'], ['cib', 'CIB', 'البطاقة البنكية', '🏦', '#1c7ed6'], ['chargily_app', 'QR', 'امسح الرمز من تطبيق البنك', '▦', '#0f9d76'],
   ['', 'PayPal', '', 'P', '#0a4fbf'], ['', 'Visa / Mastercard', '', '🌍', '#7048e8']];
 document.head.append(h('style', { textContent: `
@@ -18,12 +18,12 @@ button.paygo{width:calc(100% - 24px);margin:10px 12px;border:0;border-radius:99p
 
 function payPage() {
   let pick = 0;
-  const go = h('button', { type: 'button', className: 'paygo', onclick: () => paySheet(PACKS[pick]) });
+  const go = h('button', { type: 'button', className: 'paygo', onclick: () => paySheet(PAY_PACKS[pick]) });
   const grid = h('div', { className: 'packs' });
   const draw = () => {
-    grid.replaceChildren(...PACKS.map(([c, d], i) => h('button', { type: 'button', className: i === pick ? 'on' : '', onclick: () => { pick = i; draw(); } },
+    grid.replaceChildren(...PAY_PACKS.map(([c, d], i) => h('button', { type: 'button', className: i === pick ? 'on' : '', onclick: () => { pick = i; draw(); } },
       coin(), h('b', { textContent: c.toLocaleString('en') }), h('small', { textContent: `${d.toLocaleString('en')} DA` }))));
-    go.textContent = `${L('شحن')} · ${PACKS[pick][1].toLocaleString('en')} DA`;
+    go.textContent = `${L('شحن')} · ${PAY_PACKS[pick][1].toLocaleString('en')} DA`;
   };
   draw();
   show(h('div', { className: 'page' }, topBar('شحن العملات', wallet), grid, go));
