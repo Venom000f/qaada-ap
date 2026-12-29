@@ -363,8 +363,26 @@ button.buygo{display:block;width:calc(100% - 32px);margin:8px 16px;padding:18px;
 .itag svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .itag em{max-width:0;overflow:hidden;white-space:nowrap;font-style:normal;font-size:12px;transition:max-width .3s ease,padding .3s ease}
 .itag.open em{max-width:160px;padding-inline-end:11px}
+.page.auth{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:12px;max-width:420px;margin:0 auto;padding:28px 24px;box-sizing:border-box}
+.auth .brand{display:grid;justify-items:center;gap:4px;margin-bottom:12px}.auth .brand img{width:92px;height:92px;border-radius:26px;box-shadow:0 10px 34px #2fe6a555,0 0 44px #ff5c9333;animation:float 4s ease-in-out infinite}
+.auth .brand h1,#splash b{margin:0;font:700 2.4rem Pacifico,cursive;background:linear-gradient(90deg,#2fe6a5,#ff6f96);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.6}
+.auth h2{text-align:center;margin:0;font-size:1.1rem}.auth input:not([type=file]){width:100%;box-sizing:border-box;margin:0;padding:14px 16px;border-radius:14px;border:1px solid #8884;background:var(--p);color:var(--ink);font:inherit}.auth input[hidden]{display:none}.auth input:focus{outline:2px solid #2fe6a5;border-color:transparent}
+.auth .pass{position:relative}.auth .pass input{padding-inline-end:76px}.auth button.eye{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:auto;min-height:0;margin:0;padding:6px 10px;background:none;border:0;color:inherit;opacity:.7;font-size:.8rem}
+.auth button.main{width:100%;margin:4px 0 0;padding:14px;border:0;border-radius:14px;font-weight:700;color:#fff;background:linear-gradient(90deg,#12b886,#ff5c93)}.auth button:disabled{opacity:.55}
+.auth button.link{align-self:stretch;text-align:center;justify-content:center;background:none;border:0;color:inherit;width:100%;min-height:0;margin:0;padding:8px;font-size:.9rem}.auth button.bottom{margin-top:14px;font-weight:700}
+.auth .or{display:flex;align-items:center;gap:10px;opacity:.55;font-size:.85rem}.auth .or::before,.auth .or::after{content:'';flex:1;border-top:1px solid currentColor}
+.auth .socs{display:flex;justify-content:center;gap:18px;direction:ltr}.auth .socs button{width:46px;height:46px;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;overflow:hidden;box-shadow:0 2px 10px #0006}.auth .socs img{display:block;width:100%;height:100%}
+.auth .lastacc{display:grid;justify-items:center;gap:6px}.auth .lastacc .av{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid #2fe6a5}
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px;background:radial-gradient(circle at 50% 42%,#0c3a30,#020b0a 65%);animation:gone .45s ease 2.3s forwards}
+#splash .logo{position:relative;width:132px;height:132px;animation:pop .9s cubic-bezier(.2,1.5,.4,1) both}#splash img{width:100%;height:100%;border-radius:34px;position:relative;animation:beat 1s ease .95s}
+#splash .logo::before,#splash .logo::after{content:'';position:absolute;inset:0;border-radius:34px;border:2px solid #2fe6a5;animation:ring 1.2s ease-out .7s both}#splash .logo::after{border-color:#ff6f96;animation-delay:1.05s}
+#splash b{animation:rise .7s ease .55s both}
+@keyframes pop{from{opacity:0;transform:scale(.3) rotate(-12deg)}}@keyframes beat{30%{transform:scale(1.1)}55%{transform:scale(.97)}}@keyframes ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.9)}}@keyframes rise{from{opacity:0;transform:translateY(18px)}}@keyframes gone{to{opacity:0;visibility:hidden}}@keyframes float{50%{transform:translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){#splash *,#splash .logo::before,#splash .logo::after,.auth .brand img{animation:none!important}#splash .logo::before,#splash .logo::after{display:none}}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat&family=Playfair+Display:ital,wght@1,700&family=Cairo&family=Lobster&family=Pacifico&display=swap">
 </head><body>
+<div id="splash" aria-hidden="true"><div class="logo"><img src="icon-512.png" alt=""></div><b>Lovia</b></div>
+<script>(() => { const s = document.getElementById('splash'); let seen; try { seen = localStorage.getItem('splashed'); localStorage.setItem('splashed', '1'); } catch {} if (seen || location.search) s.remove(); else setTimeout(() => s.remove(), 2800); })();</script>
 <div id="view"></div><nav id="nav" hidden></nav><div id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=96"></script><script src="turbo.js?v=96"></script><script src="love.js?v=96"></script><script src="studio.js?v=96"></script><script src="app.js?v=96"></script><script src="videos.js?v=96"></script><script src="badges.js?v=96"></script><script src="pay.js?v=96"></script><script src="fast.js?v=96"></script></body></html>
+<script src="config.js?v=97"></script><script src="turbo.js?v=97"></script><script src="love.js?v=97"></script><script src="studio.js?v=97"></script><script src="app.js?v=97"></script><script src="videos.js?v=97"></script><script src="badges.js?v=97"></script><script src="pay.js?v=97"></script><script src="fast.js?v=97"></script></body></html>

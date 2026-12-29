@@ -98,29 +98,86 @@ async function up(file) {
   return { path, url: sb.storage.from('media').getPublicUrl(path).data.publicUrl };
 }
 
-function auth() {
-  const email = h('input', { type: 'email', placeholder: 'البريد الإلكتروني', required: true });
-  const pass = h('input', { type: 'password', placeholder: 'كلمة السر (6 أحرف على الأقل)', minLength: 6, required: true });
-  const go = async fn => {
-    if (!f.reportValidity()) return;
-    const d = ok(await sb.auth[fn]({ email: email.value, password: pass.value }));
-    if (!d.session) return say('أوقف خيار Confirm email في Supabase');
-    start();
+for (const [ar, fr, en, es] of [
+  ['الاسم أو اسم المستخدم أو البريد', 'Nom, pseudo ou e-mail', 'Name, username or email', 'Nombre, usuario o correo'], ['كلمة السر', 'Mot de passe', 'Password', 'Contraseña'],
+  ['تسجيل الدخول', 'Se connecter', 'Log in', 'Iniciar sesión'], ['أو', 'ou', 'or', 'o'], ['قريباً', 'Bientôt', 'Soon', 'Pronto'],
+  
+  ['إنشاء حساب', 'Créer un compte', 'Create account', 'Crear cuenta'], ['استمرار', 'Continuer', 'Continue', 'Continuar'], ['لدي حساب بالفعل', 'J’ai déjà un compte', 'I already have an account', 'Ya tengo cuenta'],
+  ['المتابعة باسم', 'Continuer en tant que', 'Continue as', 'Continuar como'], ['استخدام حساب آخر', 'Utiliser un autre compte', 'Use another account', 'Usar otra cuenta'],
+  ['إظهار', 'Voir', 'Show', 'Ver'], ['إخفاء', 'Masquer', 'Hide', 'Ocultar'], ['الاسم', 'Nom', 'Name', 'Nombre'],
+  ['المعلومات أو كلمة السر غير صحيحة', 'Identifiant ou mot de passe incorrect', 'Wrong login or password', 'Usuario o contraseña incorrectos'],
+  ['الدخول بالاسم غير مفعّل بعد، استعمل البريد', 'Connexion par nom pas encore activée, utilisez l’e-mail', 'Name login not enabled yet, use your email', 'Usa tu correo: el acceso por nombre aún no está activo']
+]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+
+// آخر حساب دخل من هذا الجهاز، ليظهر مثل انستا
+const lastAccount = () => { try { return JSON.parse(localStorage.getItem('lastacc')); } catch { return null; } };
+const authHead = () => h('div', { className: 'brand' }, h('img', { src: 'icon-512.png', alt: '' }), h('h1', { textContent: 'Lovia' }));
+function passField() {
+  const input = h('input', { type: 'password', placeholder: 'كلمة السر', minLength: 6, required: true });
+  const eye = btn('إظهار', () => { const hidden = input.type === 'password'; input.type = hidden ? 'text' : 'password'; eye.textContent = L(hidden ? 'إخفاء' : 'إظهار'); });
+  eye.className = 'eye';
+  return { input, el: h('div', { className: 'pass' }, input, eye) };
+}
+
+function auth(other) {
+  const last = !other && lastAccount();
+  const who = h('input', { placeholder: 'الاسم أو اسم المستخدم أو البريد', required: true, autocapitalize: 'none', autocomplete: 'username', value: last?.u || '', hidden: !!last });
+  const pass = passField();
+  const submit = h('button', { className: 'main', textContent: last ? `${L('المتابعة باسم')} ${last.u}` : 'تسجيل الدخول' });
+  const login = async () => {
+    let email = who.value.trim();
+    if (!email.includes('@')) {
+      const r = await sb.rpc('login_email', { who: email, pw: pass.input.value });
+      if (r.error) return say('الدخول بالاسم غير مفعّل بعد، استعمل البريد');
+      if (!r.data) return say('المعلومات أو كلمة السر غير صحيحة');
+      email = r.data;
+    }
+    const r = await sb.auth.signInWithPassword({ email, password: pass.input.value });
+    if (r.error) return say(/credentials/i.test(r.error.message) ? 'المعلومات أو كلمة السر غير صحيحة' : r.error.message);
+    await start();
   };
-  const f = h('form', { className: 'page', onsubmit: e => { e.preventDefault(); go('signInWithPassword'); } },
-    h('h1', { textContent: 'Lovia' }), email, pass, h('button', { textContent: 'دخول' }), btn('إنشاء حساب جديد', () => go('signUp')));
-  show(f);
+  // مربعات الدخول السريع، تعمل بعد ربط كل خدمة
+  const socials = h('div', { className: 'socs' }, ...['Google', 'Instagram', 'TikTok', 'Facebook'].map(name => {
+    const b = h('button', { type: 'button', dir: 'ltr', ariaLabel: name, onclick: () => say('قريباً') });
+    b.append(h('img', { src: name.toLowerCase() + '.png', alt: '' }));
+    return b;
+  }));
+  show(h('form', { className: 'page auth', onsubmit: async e => {
+    e.preventDefault(); submit.disabled = true;
+    try { await login(); } finally { submit.disabled = false; }
+  } }, authHead(), last && h('div', { className: 'lastacc' }, pic(last.a), h('b', { dir: 'auto', textContent: last.u })),
+    who, pass.el, submit, last && Object.assign(btn('استخدام حساب آخر', () => auth(true)), { className: 'link' }),
+    h('div', { className: 'or' }, h('span', { textContent: 'أو' })), socials,
+    Object.assign(btn('إنشاء حساب', signupPage), { className: 'link bottom' })));
+}
+
+function signupPage() {
+  const email = h('input', { type: 'email', placeholder: 'البريد الإلكتروني', required: true, autocomplete: 'email' });
+  const pass = passField();
+  const submit = h('button', { className: 'main', textContent: 'استمرار' });
+  show(h('form', { className: 'page auth', onsubmit: async e => {
+    e.preventDefault(); submit.disabled = true;
+    try {
+      const d = ok(await sb.auth.signUp({ email: email.value.trim(), password: pass.input.value }));
+      if (!d.session) return say('أوقف خيار Confirm email في Supabase');
+      await start();
+    } finally { submit.disabled = false; }
+  } }, authHead(), h('h2', { textContent: 'إنشاء حساب' }), email, pass.el, submit,
+    Object.assign(btn('لدي حساب بالفعل', () => auth()), { className: 'link bottom' })));
 }
 
 function setup(id) {
-  const name = h('input', { placeholder: 'اسم المستخدم', minLength: 2, maxLength: 20, required: true });
+  const full = h('input', { placeholder: 'الاسم', maxLength: 30 });
+  const name = h('input', { placeholder: 'اسم المستخدم', minLength: 2, maxLength: 20, required: true, pattern: '[^@]+' });
   const photo = h('input', { type: 'file', accept: 'image/*' });
-  show(h('form', { className: 'page', onsubmit: async e => {
+  show(h('form', { className: 'page auth', onsubmit: async e => {
     e.preventDefault(); me = { id };
     let avatar = null;
     if (photo.files[0]) try { avatar = (await up(photo.files[0])).url; } catch { say('تعذر رفع الصورة، يمكنك إضافتها لاحقاً'); }
-    ok(await sb.from('profiles').insert({ id, username: name.value.trim(), avatar })); start();
-  } }, h('h2', { textContent: 'أكمل حسابك' }), name, h('label', {}, 'صورة الحساب', photo), h('button', { textContent: 'حفظ' })));
+    ok(await sb.from('profiles').insert({ id, username: name.value.trim(), avatar }));
+    if (full.value.trim()) await sb.from('profiles').update({ display_name: full.value.trim() }).eq('id', id);
+    start();
+  } }, authHead(), h('h2', { textContent: 'أكمل حسابك' }), full, name, h('label', {}, 'صورة الحساب', photo), h('button', { className: 'main', textContent: 'حفظ' })));
 }
 
 const seen = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? x.target.play().catch(() => {}) : x.target.pause()), { threshold: .6 });
@@ -1347,6 +1404,7 @@ async function start() {
     if (!me) return setup(session.user.id);
     keep('me', me);
   }
+  try { localStorage.setItem('lastacc', JSON.stringify({ u: me.username, a: me.avatar })); } catch {}
   await loadStars().catch(() => {});
   paint(); drawNav(); nav.hidden = false; navBadge(); actBadge().catch(() => {}); if (!document.documentElement.classList.contains('bubble')) {
     const shared = Number(new URLSearchParams(location.search).get('post'));
