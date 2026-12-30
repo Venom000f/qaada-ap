@@ -907,6 +907,21 @@ function sendTyping(on) {
   typingSent = on ? Date.now() : 0;
   typingCh.send({ type: 'broadcast', event: 'typing', payload: { from: me.id, on } });
 }
+// المحادثة تبقى على آخر رسالة: عند فتح لوحة المفاتيح، وتحميل الصور، ووصول رسائل
+// وإذا صعد المستخدم ليقرأ القديم لا نُنزله
+function stickBottom(box) {
+  let stick = true, last = 0;
+  const down = () => { if (stick) box.scrollTop = box.scrollHeight; };
+  box.addEventListener('scroll', () => {
+    const near = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    if (near) stick = true; else if (box.scrollTop < last) stick = false;
+    last = box.scrollTop;
+  }, { passive: true });
+  new ResizeObserver(down).observe(box);
+  new MutationObserver(down).observe(box, { childList: true, subtree: true });
+  box.addEventListener('load', down, true);
+  box.addEventListener('loadedmetadata', down, true);
+}
 function openChat(u) {
   replying = null;
   chat = u.id; chatUser = u; nav.hidden = true;
@@ -948,6 +963,7 @@ function openChat(u) {
       try { await send(u.id, body, to?.id); temp.classList.remove('pending'); }
       catch { if (to && !replying) setReply(to); temp.remove(); text.value = text.value ? `${body} ${text.value}` : body; say('تعذر الإرسال'); }
     } }, ib('photo', 'إرسال صورة', () => file.click()), mic, text, h('button', { type: 'button', className: 'ib quickbtn', ariaLabel: 'التفاعل السريع', onclick: () => send(u.id, prefs(u.id).quick || '👍').catch(() => say('تعذر الإرسال')) }), Object.assign(ib('send', 'إرسال'), { type: 'submit', className: 'ib sendbtn' })), file));
+  stickBottom($('#msgs'));
   joinTyping(u.id);
   // التطبيق 2.4 يرسم الفقاعة فوق النافذة بنفسه
   if (document.documentElement.classList.contains('bubble') && window.Android?.head) {
