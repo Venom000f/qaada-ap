@@ -346,7 +346,9 @@ async function setup(id) {
     await sb.from('profiles').update(extra).eq('id', id);
     start();
   } }, authHead(), h('h2', { textContent: 'أكمل حسابك' }), full, name, h('label', {}, 'صورة الحساب', photo),
-    likes && h('b', { textContent: 'اختر ما تحب' }), likes?.el, h('button', { className: 'main', textContent: 'حفظ' })));
+    likes && h('b', { textContent: 'اختر ما تحب' }), likes?.el, h('button', { className: 'main', textContent: 'حفظ' }),
+    // للرجوع إلى شاشة الدخول دون إكمال الحساب
+    h('button', { type: 'button', className: 'link', textContent: 'إلغاء', onclick: async () => { clearCache(); await sb.auth.signOut({ scope: 'local' }); location.reload(); } })));
 }
 
 const seen = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? x.target.play().catch(() => {}) : x.target.pause()), { threshold: .6 });
