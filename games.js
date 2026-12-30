@@ -20,8 +20,10 @@
   const leave = () => { stopRecording(false); leaveTyping(); chat = null; nav.hidden = true; };
   const uid = async () => (await sb.auth.getUser()).data.user.id;
 
+  let round = new Set();
   async function lobby(u) {
     leave();
+    round = new Set();
     const my = await uid();
     const open = ok(await sb.from('games').select('*').eq('done', false).or(`and(x.eq.${my},o.eq.${u.id}),and(x.eq.${u.id},o.eq.${my})`));
     const g = (open.data || open)[0];
@@ -45,12 +47,14 @@
     });
     const box = h('div', { className: 'gm' });
     if (g) box.append(b('ارجع للعبة', 'main', () => play(u, g, my)));
-    box.append(items[0], panel, items[1], items[2]);
+    box.append(items[0], panel, items[1], items[2], b('السجل', 'item', () => log(u).catch(() => say('تعذر فتح الألعاب'))));
     show(h('div', {}, topBar('الألعاب', () => openChat(u)), box));
   }
 
   function play(u, g, my) {
     leave();
+    round.add(g.id);
+    const ids = round;
     const status = h('b'), cells = [...Array(9)].map((_, i) => b('', '', () => move(i)));
     let busy = false;
     const player = (user, label, first) => {
@@ -61,8 +65,8 @@
     const mine = player(me, L('أنا'), true), his = player(u, u.username, false);
     // عدد مرات فوز كل واحد من كل الألعاب المنتهية بينكما
     const count = async () => {
-      const r = await sb.from('games').select('winner').eq('done', true).or(`and(x.eq.${my},o.eq.${u.id}),and(x.eq.${u.id},o.eq.${my})`);
-      const rows = r.data || [];
+      const r = await sb.from('games').select('id,winner').eq('done', true).or(`and(x.eq.${my},o.eq.${u.id}),and(x.eq.${u.id},o.eq.${my})`);
+      const rows = (r.data || []).filter(x => ids.has(x.id));
       mine.score.textContent = rows.filter(x => x.winner === my).length;
       his.score.textContent = rows.filter(x => x.winner === u.id).length;
     };
@@ -160,10 +164,13 @@
   }
 
   // بطاقة التحدي: زر الدخول قبل اللعب، ثم النتيجة بدون زر
-  for (const [ar, fr, en, es] of [['انضم', 'Rejoindre', 'Join', 'Entrar'], ['الفائز', 'Gagnant', 'Winner', 'Ganador'], ['أنت', 'Vous', 'You', 'Tú'], ['جولات', 'manches', 'rounds', 'rondas'], ['تعادل، ما ربح أحد', 'Égalité, personne ne gagne', 'Draw, nobody won', 'Empate, nadie ganó'], ['انتهت اللعبة', 'Partie terminée', 'Game over', 'Partida terminada'], ['إكس أو', 'Morpion', 'Tic-tac-toe', 'Tres en raya']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+  for (const [ar, fr, en, es] of [['انضم', 'Rejoindre', 'Join', 'Entrar'], ['الفائز', 'Gagnant', 'Winner', 'Ganador'], ['أنت', 'Vous', 'You', 'Tú'], ['جولات', 'manches', 'rounds', 'rondas'], ['تعادل، ما ربح أحد', 'Égalité, personne ne gagne', 'Draw, nobody won', 'Empate, nadie ganó'], ['انتهت اللعبة', 'Partie terminée', 'Game over', 'Partida terminada'], ['إكس أو', 'Morpion', 'Tic-tac-toe', 'Tres en raya'], ['ضد', 'contre', 'vs', 'contra'], ['الجولات', 'Manches', 'Rounds', 'Rondas'], ['النتيجة', 'Score', 'Score', 'Marcador'], ['الكوينز', 'Coins', 'Coins', 'Monedas'], ['السجل', 'Historique', 'History', 'Historial'], ['لا توجد ألعاب بعد', 'Aucune partie pour le moment', 'No games yet', 'Aún no hay partidas']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
   document.head.append(h('style', { textContent: `.chat .msgs p.gcard,.chat .msgs p.gcard.mine{width:290px;max-width:88%;flex:none;padding:10px 12px 4px;border:1.5px solid #e6c065;border-radius:24px;background:linear-gradient(135deg,#123a31,#081c17);color:#fff}
 .gc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:start}.gc i{width:44px;height:44px;border-radius:50%;border:2px solid #e6c065;background:#e6c06522;color:#e6c065;display:grid;place-items:center}
 .gc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.gc b,.gc small{display:block}.gc small{opacity:.7}
+.gres{display:grid;gap:6px;text-align:center}.gc h4,.gres h4{margin:0;color:#e6c065;font-size:.85rem}
+.gres .stats{display:flex;justify-content:space-around;border-top:1px solid #fff2;padding-top:6px}.gres .stats span{display:grid}.gres small{opacity:.65;font-size:.72rem}.gres .gcoin{color:#e6c065}
+.glog{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 14px;border-radius:18px;background:#8881;border:1px solid #8884}.glog small{grid-column:1/-1;opacity:.55;font-size:.7rem}
 .gc button{min-height:0;width:auto;margin:0;border:0;border-radius:99px;padding:9px 20px;background:#e6c065;color:#122019;font-weight:700}.gc .pts{color:#e6c065;font-size:1.1rem;font-weight:700}` }));
   const PAD = '<path d="M7 8h10a5 5 0 014 8c-2 2-4-1-5-1H8c-1 0-3 3-5 1a5 5 0 014-8zM8 10v3M6.5 11.5h3M15 11h.01M17 12.500h.01"/>';
   const CUP = '<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v5M8 20h8"/>';
@@ -182,18 +189,43 @@
     const done = games.filter(g => g.done);
     // الزر يبقى فقط ما دام صاحبك لم يدخل بعد
     const waiting = !done.length && games.find(g => !g.done && g.board.replace(/-/g, '').length < 2);
-    const icon = h('i'); icon.innerHTML = svg(waiting ? PAD : CUP);
-    let title = L('إكس أو'), sub = waiting ? `${stake} ${L('نقطة')}` : L('انتهت اللعبة'), side = h('span');
-    if (waiting) side = h('button', { type: 'button', textContent: lang === 'ar' ? 'دخول' : L('انضم'), onclick: e => { e.stopPropagation(); play(u, waiting, my); } });
-    else if (done.length) {
-      const mine = done.filter(g => g.winner === my).length, his = done.filter(g => g.winner === u.id).length;
-      title = mine === his ? L('تعادل، ما ربح أحد') : `${L('الفائز')}: ${mine > his ? L('أنت') : u.username}`;
-      sub = `${done.length} ${L('جولات')} · \u2066${Math.max(mine, his)} - ${Math.min(mine, his)}\u2069`;
-      const points = Math.abs(mine - his) * stake;
-      if (points) side = h('span', { className: 'pts', dir: 'ltr', textContent: '+' + points });
+    const name = h('h4', { textContent: L('إكس أو') });
+    if (waiting) {
+      const icon = h('i'); icon.innerHTML = svg(PAD);
+      box.className = 'gc';
+      box.replaceChildren(icon, h('span', {}, name, h('small', { textContent: `${stake} ${L('نقطة')}` })),
+        h('button', { type: 'button', textContent: lang === 'ar' ? 'دخول' : L('انضم'), onclick: e => { e.stopPropagation(); play(u, waiting, my); } }));
+      return;
     }
-    box.replaceChildren(icon, h('span', {}, h('b', { textContent: title }), h('small', { textContent: sub })), side);
+    box.className = 'gres';
+    if (!done.length) return box.replaceChildren(name, h('b', { textContent: L('انتهت اللعبة') }));
+    const mine = done.filter(g => g.winner === my).length, his = done.filter(g => g.winner === u.id).length;
+    const [first, second] = his > mine ? [u.username, L('أنت')] : [L('أنت'), u.username];
+    const cell = (label, value, cls = '') => h('span', {}, h('small', { textContent: label }), h('b', { className: cls, dir: 'ltr', textContent: value }));
+    const points = Math.abs(mine - his) * stake;
+    box.replaceChildren(name,
+      h('b', { textContent: mine === his ? `${first} ${L('ضد')} ${second} · ${L('تعادل')}` : `🏆 ${first} ${L('ضد')} ${second}` }),
+      h('span', { className: 'stats' }, cell(L('الجولات'), done.length), cell(L('النتيجة'), `${Math.max(mine, his)} - ${Math.min(mine, his)}`),
+        ...(points ? [cell(L('الكوينز'), '+' + points, 'gcoin')] : [])));
   }
+  // سجل المباريات المنتهية بينكما
+  async function log(u) {
+    leave();
+    const my = await uid();
+    const r = await sb.from('games').select('*').eq('done', true).or(`and(x.eq.${my},o.eq.${u.id}),and(x.eq.${u.id},o.eq.${my})`);
+    if (r.error) throw r.error;
+    let mine = 0, his = 0;
+    const rows = (r.data || []).sort((p, q) => String(p.created_at || '').localeCompare(String(q.created_at || ''))).map(g => {
+      if (g.winner === my) mine++; else if (g.winner === u.id) his++;
+      const when = g.created_at ? new Date(g.created_at).toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+      return h('div', { className: 'glog' },
+        h('b', { textContent: g.winner ? `🏆 ${L('الفائز')}: ${g.winner === my ? L('أنت') : u.username}` : L('تعادل') }),
+        h('span', { dir: 'ltr', textContent: `${mine} - ${his}` }),
+        h('small', { textContent: [L('إكس أو'), g.winner && g.stake ? `+${g.stake}` : '', when].filter(Boolean).join(' · ') }));
+    }).reverse();
+    show(h('div', {}, topBar('السجل', () => lobby(u)), h('div', { className: 'gm' }, ...(rows.length ? rows : [h('p', { textContent: L('لا توجد ألعاب بعد') })]))));
+  }
+
   const plain = bubble;
   bubble = (m, reacts = [], all = []) => {
     const p = plain(m, reacts, all), found = CHALLENGE.exec(m.body), u = friend;
@@ -208,7 +240,7 @@
 
   const chatOpen = openChat;
   openChat = u => {
-    friend = u; cache = null;
+    friend = u; cache = null; round = new Set();
     chatOpen(u);
     const form = document.querySelector('.chat form.composer');
     form?.prepend(h('button', { type: 'button', className: 'ib', textContent: '🎮', ariaLabel: 'الألعاب', onclick: () => lobby(u).catch(() => say('تعذر فتح الألعاب')) }));
