@@ -50,9 +50,10 @@
     const rows = items.map((el, i) => {
       const past = h('button', { type: 'button', className: 'past', ariaLabel: L('السجل'), onclick: () => log(u, i).catch(() => say('تعذر فتح الألعاب')) });
       past.innerHTML = svg('<path d="M3 12a9 9 0 109-9 9 9 0 00-7 3.5M5 3v4h4M12 8v4l3 2"/>');
-      return h('div', { className: 'grow' }, el, past);
+      return h('div', { className: 'gwrap' }, h('div', { className: 'gbox' }, h('div', { className: 'grow' }, el, past)));
     });
-    box.append(rows[0], panel, rows[1], rows[2]);
+    rows[0].append(panel);
+    box.append(...rows);
     show(h('div', {}, topBar('الألعاب', () => openChat(u)), box));
   }
 
@@ -176,7 +177,10 @@
 .gres{display:grid;gap:6px;text-align:center}.gc h4,.gres h4{margin:0;color:#e6c065;font-size:.85rem}
 .gres .stats{display:flex;justify-content:space-around;border-top:1px solid #fff2;padding-top:6px}.gres .stats span{display:grid}.gres small{opacity:.65;font-size:.72rem}.gres .gcoin{color:#e6c065}
 .glog{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 14px;border-radius:18px;background:#8881;border:1px solid #8884}.glog small{grid-column:1/-1;opacity:.55;font-size:.7rem}
-.grow{width:100%;display:flex;gap:8px;align-items:center}.grow .item{flex:1}.gm .grow .past{flex:none;width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center;border-color:#27a35a;background:#27a35a26;color:#4fd17d}.past svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gm .gbox{width:100%;border:1px solid #8885;background:#8881;border-radius:26px;padding:5px}.grow{display:flex;gap:6px;align-items:center}.gm .gbox .item{flex:1;width:auto;border:0!important;background:none!important;box-shadow:none!important;text-align:start}
+.gm .grow .past{flex:none;width:34px;height:34px;min-height:0;margin:0;margin-inline-end:4px;padding:0;border-radius:50%;display:grid;place-items:center;border:1px solid #27a35a;background:#27a35a26;color:#4fd17d}.gm .past svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gm .gwrap{width:100%}.gm .gwrap:has(>.row2:not([hidden])){border:1.5px solid #e6c065aa;background:#e6c06514;border-radius:34px;padding:10px}
+.gm .gwrap>.row2{padding:12px 0 4px}
 .gc button{min-height:0;width:auto;margin:0;border:0;border-radius:99px;padding:9px 20px;background:#e6c065;color:#122019;font-weight:700}.gc .pts{color:#e6c065;font-size:1.1rem;font-weight:700}` }));
   const PAD = '<path d="M7 8h10a5 5 0 014 8c-2 2-4-1-5-1H8c-1 0-3 3-5 1a5 5 0 014-8zM8 10v3M6.5 11.5h3M15 11h.01M17 12.500h.01"/>';
   const CUP = '<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v5M8 20h8"/>';
