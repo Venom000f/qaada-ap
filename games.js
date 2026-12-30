@@ -12,7 +12,7 @@
 .gm .score{min-width:40px;padding:5px 10px;border-radius:99px;border:1.5px solid #27a35a;background:#27a35a26;font-size:1.4rem;text-align:center}
 .gm .grid3 button.o{color:#4cc2ff}.gm .grid3 button.w{border-color:#ffd54a;background:#ffd54a26}
 .again{width:42px;height:42px;padding:0;border-radius:50%;border:1.5px solid #1c78d0;background:#1c78d033;color:inherit;display:grid;place-items:center}.again:disabled{opacity:.35}.again svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}` }));
-  for (const [ar, fr, en, es] of [['أنا', 'Moi', 'Me', 'Yo'], ['دورك', 'À vous', 'Your turn', 'Tu turno'], ['دور صاحبك…', 'À votre ami…', 'Friend’s turn…', 'Turno de tu amigo…'], ['فزت 🎉', 'Gagné 🎉', 'You won 🎉', 'Ganaste 🎉'], ['فاز صاحبك', 'Votre ami a gagné', 'Your friend won', 'Ganó tu amigo'], ['تعادل', 'Égalité', 'Draw', 'Empate'], ['نقطة', 'points', 'points', 'puntos'], ['انسحب', 'Abandonner', 'Resign', 'Rendirse'], ['إعادة اللعب', 'Rejouer', 'Play again', 'Jugar otra vez'], ['المايك', 'Micro', 'Microphone', 'Micrófono'], ['إكس أو', 'Morpion', 'Tic-tac-toe', 'Tres en raya'], ['دخول', 'Entrer', 'Enter', 'Entrar'], ['أنت', 'Vous', 'You', 'Tú'], ['الفائز', 'Vainqueur', 'Winner', 'Ganador'], ['جولات', 'manches', 'rounds', 'rondas'], ['تعادل، ما ربح أحد', 'Égalité, aucun gagnant', 'Draw, no winner', 'Empate, sin ganador'], ['الصوت', 'Son', 'Sound', 'Sonido']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+  for (const [ar, fr, en, es] of [['أنا', 'Moi', 'Me', 'Yo'], ['دورك', 'À vous', 'Your turn', 'Tu turno'], ['دور صاحبك…', 'À votre ami…', 'Friend’s turn…', 'Turno de tu amigo…'], ['فزت 🎉', 'Gagné 🎉', 'You won 🎉', 'Ganaste 🎉'], ['فاز صاحبك', 'Votre ami a gagné', 'Your friend won', 'Ganó tu amigo'], ['تعادل', 'Égalité', 'Draw', 'Empate'], ['نقطة', 'points', 'points', 'puntos'], ['انسحب', 'Abandonner', 'Resign', 'Rendirse'], ['إعادة اللعب', 'Rejouer', 'Play again', 'Jugar otra vez'], ['المايك', 'Micro', 'Microphone', 'Micrófono'], ['الصوت', 'Son', 'Sound', 'Sonido']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
   const svg = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
   const MIC = '<path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM5 11a7 7 0 0014 0M12 18v3"/>', SPK = '<path d="M4 9h4l5-4v14l-5-4H4z"/>';
   const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -20,76 +20,11 @@
   const leave = () => { stopRecording(false); leaveTyping(); chat = null; nav.hidden = true; };
   const uid = async () => (await sb.auth.getUser()).data.user.id;
 
-  // بطاقة اللعبة داخل المحادثة
-  let card = null; // رقم أول جولة في البطاقة الحالية
-  document.head.append(h('style', { textContent: `p.gcard{background:linear-gradient(135deg,#12382f,#0a201b)!important;color:#fff!important;border:1.5px solid #e6c064;border-radius:22px;padding:8px 10px;min-width:230px}p.gcard.done{border-color:#e6c06466}
-.gc{display:flex;align-items:center;gap:10px}.gc .gi{width:40px;height:40px;flex:none;border-radius:50%;border:1.5px solid #e6c064;color:#e6c064;display:grid;place-items:center}.gc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.gc .gt{flex:1;display:grid;line-height:1.35}.gc small{opacity:.65}.gc button{background:#e6c064;color:#12261f;border:0;border-radius:99px;padding:8px 18px;min-height:0;font-weight:700}.gc .won{color:#e6c064;font-size:1.1rem}` }));
-  const PAD = '<path d="M7 7h10a5 5 0 015 5v1a4 4 0 01-7 2.5H9A4 4 0 012 13v-1a5 5 0 015-5zM7 10v4M5 12h4M16 11h.01M18 13h.01"/>';
-  const CUP = '<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4a4 4 0 004 5M16 6h4a4 4 0 01-4 5M12 13v4M8 20h8M10 17h4v3h-4z"/>';
-  const ping = (game, here) => card && sb.rpc('gm_ping', { p_card: card, p_game: String(game), p_here: here }).then(() => {});
-  const lastCard = async u => (await sb.from('messages').select('body').like('body', '::gm::%').or(`and(sender.eq.${me.id},receiver.eq.${u.id}),and(sender.eq.${u.id},receiver.eq.${me.id})`).order('id', { ascending: false }).limit(1)).data?.[0]?.body.split(':')[4] || null;
-
-  function gameCard(body) {
-    const [id, stake] = body.slice(6).split(':'), u = chatUser;
-    const icon = h('span', { className: 'gi' }), title = h('b', { dir: 'auto' }), sub = h('small'), end = h('span');
-    const box = h('span', { className: 'gc' }, icon, h('span', { className: 'gt' }, title, sub), end);
-    let shown = '';
-    const enter = async () => {
-      const st = (await sb.rpc('gm_state', { p_card: id })).data || [];
-      const ids = [id, ...st.flatMap(x => x.games)];
-      const r = await sb.from('games').select('*').in('id', ids);
-      const rows = (r.data || []).sort((a, b) => Number(a.id) - Number(b.id));
-      const g = rows.find(x => !x.done) || rows.find(x => String(x.id) === ids.at(-1)) || rows.at(-1);
-      if (!g) return say('تعذر فتح الألعاب');
-      card = id; play(u, g, me.id);
-    };
-    const draw = async () => {
-      const st = (await sb.rpc('gm_state', { p_card: id })).data || [];
-      let done = [];
-      if (st.length === 2 && !st.some(x => x.here)) {
-        const r = await sb.from('games').select('winner').eq('done', true).in('id', [...new Set(st.flatMap(x => x.games))]);
-        done = r.data || [];
-      }
-      const mine = done.filter(x => x.winner === me.id).length, his = done.filter(x => x.winner === u.id).length;
-      const key = done.length ? `${mine}-${his}-${done.length}` : 'open';
-      if (key === shown) return;
-      shown = key;
-      icon.innerHTML = `<svg viewBox="0 0 24 24">${done.length ? CUP : PAD}</svg>`;
-      box.closest('p')?.classList.toggle('done', !!done.length);
-      if (!done.length) {
-        title.textContent = L('إكس أو');
-        sub.textContent = `${stake} ${L('نقطة')}`;
-        end.replaceChildren(h('button', { type: 'button', textContent: 'دخول', onpointerdown: e => e.stopPropagation(), onclick: () => enter().catch(() => say('تعذر فتح الألعاب')) }));
-        return;
-      }
-      const net = Math.abs(mine - his) * Number(stake);
-      title.textContent = mine === his ? L('تعادل، ما ربح أحد') : `${L('الفائز')}: ${mine > his ? L('أنت') : u.username}`;
-      sub.textContent = `${done.length} ${L('جولات')} · ${mine} - ${his}`;
-      end.replaceChildren(...(net ? [h('b', { className: 'won', dir: 'ltr', textContent: `+${net}` })] : []));
-    };
-    draw();
-    // تتحدث عند الطرفين ما دامت المحادثة مفتوحة
-    let seen = false;
-    const t = setInterval(() => { if (box.isConnected) { seen = true; draw(); } else if (seen) clearInterval(t); }, 4000);
-    return box;
-  }
-  const plainBubble = bubble;
-  bubble = (m, reacts, all) => {
-    const p = plainBubble(m, reacts, all);
-    if (!/^::gm::[\w-]+:\d+$/.test(m.body)) return p;
-    const raw = [...p.childNodes].find(n => n.nodeType === 3);
-    raw?.replaceWith(gameCard(m.body));
-    p.classList.add('gcard');
-    return p;
-  };
-
   async function lobby(u) {
     leave();
     const my = await uid();
     const open = ok(await sb.from('games').select('*').eq('done', false).or(`and(x.eq.${my},o.eq.${u.id}),and(x.eq.${u.id},o.eq.${my})`));
     const g = (open.data || open)[0];
-    const resume = async () => { card = await lastCard(u); play(u, g, my); };
     let stake = 0;
     const inp = h('input', { type: 'number', value: 0, min: 0, max: 1000, step: 100 });
     const set = v => { stake = Math.max(0, Math.min(1000, Math.floor(+v || 0))); inp.value = stake; };
@@ -99,17 +34,17 @@
       try {
         set(inp.value);
         const r = ok(await sb.rpc('xo_new', { friend: u.id, points: stake })), game = r.data || r;
-        await sb.from('messages').insert({ receiver: u.id, body: `::gm::${game.id}:${game.stake}` });
-        card = String(game.id); play(u, game, my);
+        await sb.from('messages').insert({ receiver: u.id, body: `🎮 تحدّيتك في إكس أو على ${game.stake} نقطة. افتح زر الألعاب` });
+        play(u, game, my);
       } catch { start.disabled = false; say('تعذر بدء اللعبة'); }
     });
     const panel = h('div', { className: 'row2', dir: 'ltr', hidden: true }, b('−', '', () => set(+inp.value - 100)), inp, b('+', '', () => set(+inp.value + 100)), start);
     const items = ['إكس أو', 'لعبة الذاكرة', 'ارسم وخمّن'].map((t, i) => {
-      const el = b(t, 'item', () => { if (i) return say('قريباً'); if (g) return resume(); panel.hidden = !panel.hidden; });
+      const el = b(t, 'item', () => { if (i) return say('قريباً'); if (g) return play(u, g, my); panel.hidden = !panel.hidden; });
       el.style.animationDelay = i * .12 + 's'; return el;
     });
     const box = h('div', { className: 'gm' });
-    if (g) box.append(b('ارجع للعبة', 'main', () => resume()));
+    if (g) box.append(b('ارجع للعبة', 'main', () => play(u, g, my)));
     box.append(items[0], panel, items[1], items[2]);
     show(h('div', {}, topBar('الألعاب', () => openChat(u)), box));
   }
@@ -221,17 +156,59 @@
       h('div', { className: 'grid3' }, ...cells), h('div', { className: 'row2' }, spk, mic), quit, audio));
     show(view_); render(g); count();
     his.el.classList.add('gone');
-    ping(g.id, true);
-    const beat = setInterval(() => ping(g.id, true), 15000);
-    const watch = setInterval(() => {
-      if (view_.isConnected) return;
-      clearInterval(watch); clearInterval(beat); track?.stop(); pc?.close(); sb.removeChannel(ch);
-      if (!document.querySelector('.gm .grid3')) ping(g.id, false); // خرج من اللعبة وليس إلى جولة جديدة
-    }, 700);
+    const watch = setInterval(() => { if (view_.isConnected) return; clearInterval(watch); track?.stop(); pc?.close(); sb.removeChannel(ch); }, 700);
   }
+
+  // بطاقة التحدي: زر الدخول قبل اللعب، ثم النتيجة بدون زر
+  for (const [ar, fr, en, es] of [['انضم', 'Rejoindre', 'Join', 'Entrar'], ['الفائز', 'Gagnant', 'Winner', 'Ganador'], ['أنت', 'Vous', 'You', 'Tú'], ['جولات', 'manches', 'rounds', 'rondas'], ['تعادل، ما ربح أحد', 'Égalité, personne ne gagne', 'Draw, nobody won', 'Empate, nadie ganó'], ['انتهت اللعبة', 'Partie terminée', 'Game over', 'Partida terminada'], ['إكس أو', 'Morpion', 'Tic-tac-toe', 'Tres en raya']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+  document.head.append(h('style', { textContent: `.chat .msgs p.gcard,.chat .msgs p.gcard.mine{width:290px;max-width:88%;flex:none;padding:10px 12px 4px;border:1.5px solid #e6c065;border-radius:24px;background:linear-gradient(135deg,#123a31,#081c17);color:#fff}
+.gc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:start}.gc i{width:44px;height:44px;border-radius:50%;border:2px solid #e6c065;background:#e6c06522;color:#e6c065;display:grid;place-items:center}
+.gc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.gc b,.gc small{display:block}.gc small{opacity:.7}
+.gc button{min-height:0;width:auto;margin:0;border:0;border-radius:99px;padding:9px 20px;background:#e6c065;color:#122019;font-weight:700}.gc .pts{color:#e6c065;font-size:1.1rem;font-weight:700}` }));
+  const PAD = '<path d="M7 8h10a5 5 0 014 8c-2 2-4-1-5-1H8c-1 0-3 3-5 1a5 5 0 014-8zM8 10v3M6.5 11.5h3M15 11h.01M17 12.500h.01"/>';
+  const CUP = '<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v5M8 20h8"/>';
+  const CHALLENGE = /^🎮 تحدّيتك في إكس أو على (\d+) نقطة/;
+  let friend = null, cache = null;
+  const history = (my, id) => {
+    if (!cache || cache.id !== id || Date.now() - cache.at > 1500) cache = { id, at: Date.now(), rows: sb.from('games').select('*').or(`and(x.eq.${my},o.eq.${id}),and(x.eq.${id},o.eq.${my})`).then(r => r.data || []) };
+    return cache.rows;
+  };
+  async function fill(box, m, all, u, stake) {
+    const my = me.id, rows = await history(my, u.id);
+    // جولات هذا التحدي: من وقته حتى التحدي الذي بعده
+    const from = Date.parse(m.created_at) - 30000;
+    const next = Math.min(Infinity, ...all.filter(x => CHALLENGE.test(x.body) && Date.parse(x.created_at) > Date.parse(m.created_at)).map(x => Date.parse(x.created_at) - 30000));
+    const games = rows.filter(g => Date.parse(g.created_at) >= from && Date.parse(g.created_at) < next);
+    const done = games.filter(g => g.done);
+    // الزر يبقى فقط ما دام صاحبك لم يدخل بعد
+    const waiting = !done.length && games.find(g => !g.done && g.board.replace(/-/g, '').length < 2);
+    const icon = h('i'); icon.innerHTML = svg(waiting ? PAD : CUP);
+    let title = L('إكس أو'), sub = waiting ? `${stake} ${L('نقطة')}` : L('انتهت اللعبة'), side = h('span');
+    if (waiting) side = h('button', { type: 'button', textContent: lang === 'ar' ? 'دخول' : L('انضم'), onclick: e => { e.stopPropagation(); play(u, waiting, my); } });
+    else if (done.length) {
+      const mine = done.filter(g => g.winner === my).length, his = done.filter(g => g.winner === u.id).length;
+      title = mine === his ? L('تعادل، ما ربح أحد') : `${L('الفائز')}: ${mine > his ? L('أنت') : u.username}`;
+      sub = `${done.length} ${L('جولات')} · \u2066${Math.max(mine, his)} - ${Math.min(mine, his)}\u2069`;
+      const points = Math.abs(mine - his) * stake;
+      if (points) side = h('span', { className: 'pts', dir: 'ltr', textContent: '+' + points });
+    }
+    box.replaceChildren(icon, h('span', {}, h('b', { textContent: title }), h('small', { textContent: sub })), side);
+  }
+  const plain = bubble;
+  bubble = (m, reacts = [], all = []) => {
+    const p = plain(m, reacts, all), found = CHALLENGE.exec(m.body), u = friend;
+    const text = found && u && [...p.childNodes].find(n => n.nodeType === 3 && n.data === m.body);
+    if (!text) return p;
+    const box = h('span', { className: 'gc' });
+    p.classList.add('gcard'); p.dir = document.documentElement.dir || 'rtl';
+    text.replaceWith(box);
+    fill(box, m, all.length ? all : [m], u, Number(found[1])).catch(() => {});
+    return p;
+  };
 
   const chatOpen = openChat;
   openChat = u => {
+    friend = u; cache = null;
     chatOpen(u);
     const form = document.querySelector('.chat form.composer');
     form?.prepend(h('button', { type: 'button', className: 'ib', textContent: '🎮', ariaLabel: 'الألعاب', onclick: () => lobby(u).catch(() => say('تعذر فتح الألعاب')) }));
