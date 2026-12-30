@@ -3,10 +3,10 @@
   const WORDS = [['شمس','soleil','sun','sol'],['بيت','maison','house','casa'],['سمكة','poisson','fish','pez'],['شجرة','arbre','tree','árbol'],['سيارة','voiture','car','coche'],['قلب','coeur','heart','corazón'],['دراجة','vélo','bicycle','bicicleta'],['مظلة','parapluie','umbrella','paraguas'],['طائرة','avion','plane','avión'],
     // من 9: سهل (20) ثم متوسط (20) ثم صعب (20): حيوانات وأدوات وأثاث وجماد
     ['زرافة','girafe','giraffe','jirafa'],['سلحفاة','tortue','turtle','tortuga'],['أخطبوط','pieuvre','octopus','pulpo'],['فراشة','papillon','butterfly','mariposa'],['حلزون','escargot','snail','caracol'],['مطرقة','marteau','hammer','martillo'],['مقص','ciseaux','scissors','tijeras'],['سلم','échelle','ladder','escalera'],['مفتاح','clé','key','llave'],['مكنسة','balai','broom','escoba'],['كرسي','chaise','chair','silla'],['طاولة','table','table','mesa'],['سرير','lit','bed','cama'],['مصباح','lampe','lamp','lámpara'],['نظارة','lunettes','glasses','gafas'],['ساعة','horloge','clock','reloj'],['شمعة','bougie','candle','vela'],['مقلاة','poêle','pan','sartén'],['حقيبة','sac','bag','bolso'],['هاتف','téléphone','phone','teléfono'],['كنغر','kangourou','kangaroo','canguro'],['بطريق','pingouin','penguin','pingüino'],['تمساح','crocodile','crocodile','cocodrilo'],['قنفذ','hérisson','hedgehog','erizo'],['خفاش','chauve-souris','bat','murciélago'],['جمل','chameau','camel','camello'],['عقرب','scorpion','scorpion','escorpión'],['منشار','scie','saw','sierra'],['مفك','tournevis','screwdriver','destornillador'],['مثقاب','perceuse','drill','taladro'],['فأس','hache','axe','hacha'],['صنارة','canne à pêche','fishing rod','caña de pescar'],['خزانة','armoire','wardrobe','armario'],['أريكة','canapé','sofa','sofá'],['مرآة','miroir','mirror','espejo'],['رف','étagère','shelf','estante'],['بوصلة','boussole','compass','brújula'],['مكواة','fer à repasser','iron','plancha'],['مرساة','ancre','anchor','ancla'],['ميزان','balance','scale','balanza'],['حرباء','caméléon','chameleon','camaleón'],['قنديل البحر','méduse','jellyfish','medusa'],['طاووس','paon','peacock','pavo real'],['فرس النهر','hippopotame','hippopotamus','hipopótamo'],['وحيد القرن','rhinocéros','rhinoceros','rinoceronte'],['سنجاب','écureuil','squirrel','ardilla'],['نعامة','autruche','ostrich','avestruz'],['كماشة','pince','pliers','alicates'],['عربة يد','brouette','wheelbarrow','carretilla'],['مجرفة','pelle','shovel','pala'],['كرسي هزاز','chaise à bascule','rocking chair','mecedora'],['مدفأة','cheminée','fireplace','chimenea'],['ثريا','lustre','chandelier','candelabro'],['منظار','jumelles','binoculars','prismáticos'],['ساعة رملية','sablier','hourglass','reloj de arena'],['مظلة هبوط','parachute','parachute','paracaídas'],['منارة','phare','lighthouse','faro'],['طاحونة هوائية','moulin à vent','windmill','molino de viento'],['مجهر','microscope','microscope','microscopio'],['غواصة','sous-marin','submarine','submarino']];
-  for (const [ar, fr, en, es] of [['ارسم وخمّن','Dessine et devine','Draw and guess','Dibuja y adivina'], ['سهل','Facile','Easy','Fácil'], ['متوسط','Moyen','Medium','Medio'], ['صعب','Difficile','Hard','Difícil'], ['ثانية','s','s','s'], ['محاولات','essais','tries','intentos'], ['ابدأ','Commencer','Start','Empezar'], ['انتهيت','Terminé','Done','Listo'], ['ارسم','Dessinez','Draw','Dibuja'], ['خمّن','Deviner','Guess','Adivinar'], ['اكتب تخمينك…','Votre réponse…','Your guess…','Tu respuesta…'], ['خطأ، حاول','Faux, réessayez','Wrong, try again','Mal, intenta otra vez'], ['بانتظار التخمين','En attente de la réponse','Waiting for the guess','Esperando respuesta'], ['ما خمّنها','Pas trouvé','Not guessed','No acertado'], ['انتهت اللعبة','Partie terminée','Game over','Partida terminada'], ['الفائز','Gagnant','Winner','Ganador'], ['أنت','Vous','You','Tú'], ['انسحب','Abandonner','Resign','Rendirse'], ['ابدأ الرسم','Commencer à dessiner','Start drawing','Empezar a dibujar'], ['التالي','Suivant','Next','Siguiente'], ['بانتظار أن يبدأ صاحبك الجولة التالية','En attente de la manche suivante','Waiting for your friend to start the next round','Esperando la siguiente ronda'], ['وصلت الفكرة','Idée transmise','The idea got through','La idea llegó'], ['إجابات صاحبك','Réponses de votre ami','Your friend’s answers','Respuestas de tu amigo'], ['إجاباتك','Vos réponses','Your answers','Tus respuestas'], ['بانتظار الرسم','En attente du dessin','Waiting for the drawing','Esperando el dibujo']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+  for (const [ar, fr, en, es] of [['ارسم وخمّن','Dessine et devine','Draw and guess','Dibuja y adivina'], ['سهل','Facile','Easy','Fácil'], ['متوسط','Moyen','Medium','Medio'], ['صعب','Difficile','Hard','Difícil'], ['ثانية','s','s','s'], ['محاولات','essais','tries','intentos'], ['ابدأ','Commencer','Start','Empezar'], ['انتهيت','Terminé','Done','Listo'], ['ارسم','Dessinez','Draw','Dibuja'], ['خمّن','Deviner','Guess','Adivinar'], ['اكتب تخمينك…','Votre réponse…','Your guess…','Tu respuesta…'], ['خطأ، حاول','Faux, réessayez','Wrong, try again','Mal, intenta otra vez'], ['بانتظار التخمين','En attente de la réponse','Waiting for the guess','Esperando respuesta'], ['ما خمّنها','Pas trouvé','Not guessed','No acertado'], ['انتهت اللعبة','Partie terminée','Game over','Partida terminada'], ['الفائز','Gagnant','Winner','Ganador'], ['أنت','Vous','You','Tú'], ['انسحب','Abandonner','Resign','Rendirse'], ['ابدأ الرسم','Commencer à dessiner','Start drawing','Empezar a dibujar'], ['التالي','Suivant','Next','Siguiente'], ['بانتظار أن يبدأ صاحبك الجولة التالية','En attente de la manche suivante','Waiting for your friend to start the next round','Esperando la siguiente ronda'], ['وصلت الفكرة','Idée transmise','The idea got through','La idea llegó'], ['إجابات صاحبك','Réponses de votre ami','Your friend’s answers','Respuestas de tu amigo'], ['إجاباتك','Vos réponses','Your answers','Tus respuestas'], ['بانتظار الرسم','En attente du dessin','Waiting for the drawing','Esperando el dibujo'], ['بانتظار دخول صاحبك…','En attente de votre ami…','Waiting for your friend to join…','Esperando a tu amigo…'], ['دخول','Rejoindre','Join','Entrar']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
   document.head.append(h('style', { textContent: `.dr{padding:8px 14px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;justify-items:center;text-align:center}.dr [hidden]{display:none!important}
 .dr .pad{position:relative;width:100%;max-width:380px;overflow:hidden;border-radius:24px}.dr canvas{display:block;width:100%;background:#fff;touch-action:none}.dr .pen{position:absolute;font-size:46px;line-height:1;pointer-events:none;transform:translate(-45%,-6%)}
-.dr .said{width:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.dr .said:empty{display:none}.dr .said small{width:100%;opacity:.65}.dr .said span{padding:5px 14px;border-radius:99px;border:1.5px solid #e5484d;background:#e5484d22}.dr .said span.ok{border-color:#27a35a;background:#27a35a33}.dr .voice{display:flex;gap:10px;justify-content:center}
+.dr .said{width:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.dr .said:empty{display:none}.dr .said small{width:100%;opacity:.65}.dr .said span{padding:5px 14px;border-radius:99px;border:1.5px solid #e5484d;background:#e5484d22}.dr .said span.ok{border-color:#27a35a;background:#27a35a33}.dr .voice{display:flex;gap:10px;justify-content:center}.dr .gone img{visibility:hidden}.dr small.wait{opacity:.7}.chips button.cta:disabled{opacity:.45}
 .chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.chips button{min-height:0;width:auto;margin:0;padding:7px 14px;border-radius:99px;border:1px solid #8885;background:#8881;color:inherit}.chips button.on,.chips button.cta{background:#e6c065;color:#122019;font-weight:700}.chips button.cta{padding:10px 30px;opacity:1}
 .chips .c{width:30px;height:30px;padding:0}.chips .c.picked{outline:3px solid #e6c065;outline-offset:2px}.dr .pls{width:100%;display:flex;justify-content:space-between;align-items:center}.dr .pls span{display:flex;gap:8px;align-items:center}.dr .pls .av{width:52px;height:52px}.dr .pls b.n{padding:4px 12px;border-radius:99px;border:1.5px solid #27a35a;background:#27a35a26}` }));
   const btn = (textContent, onclick, className = '') => h('button', { type: 'button', textContent, onclick, className });
@@ -18,11 +18,13 @@
   const word = async id => { const w = await rpc('draw_word', { game: id }); return w == null ? '' : WORDS[w][{ fr: 1, en: 2, es: 3 }[lang] || 0]; };
   const paint = (x, s) => { x.lineCap = x.lineJoin = 'round'; x.strokeStyle = s.c; x.lineWidth = s.c === '#ffffff' ? 36 : 8; x.beginPath(); x.moveTo(s.p[0], s.p[1]); for (let i = 0; i < s.p.length; i += 2) x.lineTo(s.p[i], s.p[i + 1]); x.stroke(); };
 
+  const invite = (u, id) => sb.from('messages').insert({ receiver: u.id, body: `🎨 ارسم وخمّن #${id}` });
+
   function setup(u) {
     const opt = { lvl: 0, secs: 60, tries: 3 }, box = h('div', { className: 'row2' });
     box.style.flexDirection = 'column';
     const row = (key, list) => { const r = h('div', { className: 'chips' }, ...list.map(([v, t]) => btn(t, e => { opt[key] = v; [...r.children].forEach(c => c.classList.toggle('on', c === e.currentTarget)); }, opt[key] === v ? 'on' : ''))); return r; };
-    const go = btn('ابدأ', async () => { go.disabled = true; try { const r = await rpc('draw_new', { friend: u.id, lvl: opt.lvl, secs: opt.secs, tries: opt.tries }); await open(u, r.id); } catch { go.disabled = false; fail(); } }, 'cta');
+    const go = btn('ابدأ', async () => { go.disabled = true; try { const r = await rpc('draw_new', { friend: u.id, lvl: opt.lvl, secs: opt.secs, tries: opt.tries }); await invite(u, r.id); await open(u, r.id); } catch { go.disabled = false; fail(); } }, 'cta');
     box.append(row('lvl', [[0, 'سهل'], [1, 'متوسط'], [2, 'صعب']]), row('secs', [30, 60, 90].map(v => [v, `${v} ${L('ثانية')}`])), row('tries', [1, 3, 5].map(v => [v, `${v} ${L('محاولات')}`])), h('div', { className: 'chips' }, go));
     return box;
   }
@@ -32,11 +34,12 @@
   function join(u) {
     if (room?.u.id === u.id) return room;
     leaveRoom();
-    const ch = sb.channel('draw:' + [me.id, u.id].sort().join(':'));
+    const ch = sb.channel('draw:' + [me.id, u.id].sort().join(':'), { config: { presence: { key: me.id } } });
+    ch.on('presence', { event: 'sync' }, () => screen?.presence());
     const voice = window.voiceKit(ch, me.id, u.id, me.id < u.id);
     voice.on('turn', p => screen?.id === p.id && screen.turn(p));
     voice.on('next', p => screen && screen.id !== p.id && open(u, p.id).catch(fail));
-    ch.subscribe(s => { if (s === 'SUBSCRIBED') voice.hello(); });
+    ch.subscribe(s => { if (s === 'SUBSCRIBED') { ch.track({}); voice.hello(); } });
     const watch = setInterval(() => { if (!document.querySelector('.dr')) leaveRoom(); }, 700);
     return room = { u, ch, voice, watch };
   }
@@ -57,7 +60,9 @@
     const voiceRow = h('div', { className: 'voice' });
     body.append(h('div', { className: 'pls' }, h('span', {}, pic(me.avatar), score[0]), status, h('span', {}, score[1], pic(u.avatar))), h('div', { className: 'pad' }, cv, pen), tools, said, foot, voiceRow);
     show(h('div', {}, topBar('ارسم وخمّن', () => openChat(u)), body));
-    const { voice } = join(u);
+    const { voice, ch } = join(u), here = () => u.id in ch.presenceState();
+    const his = body.querySelector('.pls span:last-child');
+    his.classList.toggle('gone', !here());
     voiceRow.append(voice.spk, voice.mic, voice.audio);
     const strokes = g.strokes || []; strokes.forEach(s => paint(x, s));
     let timer, over = false, heard = [];
@@ -75,7 +80,7 @@
           next.disabled = true;
           try {
             const nid = (await newer())?.id ?? (await rpc('draw_new', { friend: u.id, lvl: g.level, secs: g.secs, tries: g.tries })).id;
-            voice.tx('next', { id: nid }); await open(u, nid);
+            await invite(u, nid); voice.tx('next', { id: nid }); await open(u, nid);
           } catch { next.disabled = false; fail(); }
         }, 'cta');
         return foot.replaceChildren(next);
@@ -90,7 +95,9 @@
       status.textContent = `${await word(id)} · ${n.winner ? `${L('الفائز')}: ${n.winner === me.id ? L('أنت') : u.username}` : L('ما خمّنها')}`;
       scores(); nextRound();
     };
-    screen = { id, turn: p => { if (p.text && !heard.includes(p.text)) list([...heard, p.text]); if (p.end) result(); } };
+    // صورة صاحبك لا تظهر إلا وهو داخل اللعبة، والرسم لا يبدأ بدونه
+    let onPresence = () => {};
+    screen = { id, presence: () => { his.classList.toggle('gone', !here()); onPresence(); }, turn: p => { if (p.text && !heard.includes(p.text)) list([...heard, p.text]); if (p.end) result(); } };
     scores(); answers(id).then(list);
     if (g.done) return result();
     if (drawer && !g.strokes) {
@@ -100,7 +107,6 @@
         clearInterval(timer); cv.onpointerdown = cv.onpointermove = null;
         try {
           await rpc('draw_send', { game: id, s: strokes });
-          await sb.from('messages').insert({ receiver: u.id, body: `🎨 ارسم وخمّن #${id}` });
           voice.tx('turn', { id, sent: true });
           open(u, id);
         } catch { fail(); }
@@ -117,7 +123,9 @@
         foot.replaceChildren(btn('انتهيت', () => strokes.length && send(), 'cta'));
         draw(); tick(() => { if (--left <= 0) { if (strokes.length) send(); else { clearInterval(timer); rpc('draw_end', { game: id, resign: false }).then(result); } } else draw(); });
       };
-      draw(); foot.append(btn('ابدأ الرسم', begin, 'cta'));
+      const startBtn = btn('ابدأ الرسم', () => here() && begin(), 'cta'), wait = h('small', { className: 'wait', textContent: 'بانتظار دخول صاحبك…' });
+      onPresence = () => { if (started) return; startBtn.disabled = !here(); wait.hidden = here(); };
+      draw(); foot.append(startBtn, wait); onPresence();
     } else if (drawer) {
       status.textContent = L('بانتظار التخمين');
       let n = 0; tick(async () => {
@@ -170,7 +178,10 @@
     get(Number(found[1])).then(g => {
       if (!g) return;
       if (g.done) return box.append(h('b', { textContent: g.winner ? `🏆 ${L('الفائز')}: ${g.winner === me.id ? L('أنت') : u.username}` : L('انتهت اللعبة') }));
-      box.append(h('span', { className: 'chips' }, g.guesser === me.id ? btn('خمّن', e => { e.stopPropagation(); open(u, g.id).catch(fail); }, 'cta') : h('b', { textContent: L('بانتظار التخمين') })));
+      const icon = h('i'); icon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20l4-1L20 7a2.1 2.1 0 00-3-3L5 16zM14 7l3 3"/></svg>';
+      box.className = 'gc';
+      box.replaceChildren(icon, h('span', {}, h('h4', { textContent: L('ارسم وخمّن') }), h('small', { textContent: `${g.secs} ${L('ثانية')}` })),
+        btn(L('دخول'), e => { e.stopPropagation(); open(u, g.id).catch(fail); }));
     });
     return p;
   };
