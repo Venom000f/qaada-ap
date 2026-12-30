@@ -1545,23 +1545,40 @@ function editProfile() {
 
 const THEMES = [['light', 'صباحي', '☀️', 0], ['dark', 'ليلي', '🌙', 0], ['nature', 'الزمرد', '🌿', 250], ['ocean', 'المحيط', '🌊', 250], ['love', 'روز جولد', '🌹', 250], ['royal', 'ملكي', '👑', 250], ['burgundy', 'عنابي', '🍷', 250], ['amethyst', 'أميثيست', '🔮', 250], ['onyx', 'أسود وذهب', '🏆', 250], ['pearl', 'لؤلؤي', '🤍', 250]];
 const SKINS = [['', 'بدون', '🚫', 0], ['bg-hearts', 'قلوب', '💗', 0], ['bg-stars', 'نجوم', '⭐', 0], ['bg-ball', 'كرة', '⚽', 150], ['bg-rose', 'ورود', '🌹', 150], ['bg-moon', 'قمر', '🌙', 150], ['bg-space', 'فضاء', '🪐', 150], ['bg-game', 'ألعاب', '🎮', 150], ['bg-cat', 'قطط', '🐱', 150], ['bg-snow', 'ثلج', '❄️', 150], ['bg-music', 'موسيقى', '🎵', 150]];
-async function picker(box, items, key, asking) {
+async function picker(box, items, key, trying) {
   const [owned, balance] = await Promise.all([sb.rpc('fon_themes').then(ok), sb.rpc('fon_balance').then(ok)]);
+  paint();
   const active = document.documentElement.dataset[key] || '';
+  if (trying) tryOn(key, trying);
+  // إذا خرج دون شراء يرجع اللون المحفوظ
+  if (!box.watch) {
+    box.watch = new MutationObserver(() => { if (!box.isConnected) { box.watch.disconnect(); paint(); } });
+    box.watch.observe(document.body, { childList: true, subtree: true });
+  }
+  const use = id => { try { localStorage.setItem(key, id); } catch {} paint(); picker(box, items, key); };
   box.replaceChildren(h('p', { className: 'bal' }, coin(), `${balance} FON`), ...items.map(([id, name, icon, price]) => {
     const has = !price || owned.includes(id);
-    const note = id === active ? L('مفعّل') : has ? L(price ? 'مملوك' : 'مجاني') : asking === id ? L('اضغط للشراء') : `🔒 ${cut(price)} FON`;
-    return h('button', { type: 'button', className: id === active ? 'theme on' : 'theme', onclick: async e => {
-      if (!has && asking !== id) return picker(box, items, key, id);
-      e.currentTarget.disabled = true;
-      if (!has) {
-        if (!ok(await sb.rpc('fon_buy', { theme: id }))) { say('رصيدك غير كاف'); return picker(box, items, key); }
-        say('تم الشراء');
-      }
-      try { localStorage.setItem(key, id); } catch {}
-      paint(); picker(box, items, key);
-    } }, h('span', { className: `dot ${id}`, textContent: icon }), h('b', { textContent: name }), h('small', { textContent: note }));
+    const note = id === active ? L('مفعّل') : has ? L(price ? 'مملوك' : 'مجاني') : id === trying ? L('تجربة') : '';
+    const row = h('button', { type: 'button', className: id === (trying || active) ? 'theme on' : 'theme', onclick: () => has ? use(id) : picker(box, items, key, id) },
+      h('span', { className: `dot ${id}`, textContent: icon }), h('b', { textContent: name }), h('small', { textContent: note }));
+    if (has) return row;
+    let sure = false;
+    const text = h('span', { textContent: `${L('شراء')} • ${cut(price)}` });
+    const buy = h('button', { type: 'button', className: 'tbuy', onclick: async () => {
+      if (!sure) { sure = true; text.textContent = L('تأكيد الشراء'); return; }
+      buy.disabled = true;
+      if (!ok(await sb.rpc('fon_buy', { theme: id }))) { buy.disabled = false; return say('رصيدك غير كاف'); }
+      say('تم الشراء'); use(id);
+    } }, text, coin());
+    return h('div', { className: id === trying ? 'trow on' : 'trow' }, row, buy);
   }));
+}
+function tryOn(key, id) {
+  try {
+    const old = localStorage.getItem(key);
+    localStorage.setItem(key, id); paint();
+    if (old === null) localStorage.removeItem(key); else localStorage.setItem(key, old);
+  } catch { document.documentElement.dataset[key] = id; }
 }
 async function boost(post) {
   const [balance, left] = await Promise.all([sb.rpc('fon_balance').then(ok), sb.rpc('fon_boost_left', { post }).then(ok)]);
