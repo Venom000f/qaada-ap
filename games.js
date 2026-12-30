@@ -2,10 +2,10 @@
 (() => {
   document.head.append(h('style', { textContent: `.gm{padding:8px 14px 40px;display:grid;gap:10px;justify-items:center}.gm [hidden]{display:none!important}
 .gm button{min-height:0;border:1px solid #8884;background:#8881;color:inherit;border-radius:99px;padding:9px 18px}
-.gm .main{background:#a64dff;border-color:#a64dff;color:#fff}.gm .item{width:100%;animation:gmin .3s both}@keyframes gmin{from{opacity:0;translate:0 -10px}}
+.gm .main{background:#e6c065;border-color:#e6c065;color:#122019;font-weight:700}.gm .item{width:100%;animation:gmin .3s both}@keyframes gmin{from{opacity:0;translate:0 -10px}}
 .gm .row2{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}.gm input{width:88px;margin:0;text-align:center;border-radius:99px}
 .gm .grid3{display:grid;grid-template-columns:repeat(3,92px);gap:8px;direction:ltr}.gm .grid3 button{height:92px;border-radius:20px;padding:0;font-size:2.5rem;font-weight:700}.gm .grid3 button.x{color:#c77dff}.gm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.gm .ic{width:52px;height:52px;padding:0;border-radius:50%;display:grid;place-items:center}.gm .ic.on{background:#1fae78;border-color:#1fae78;color:#fff}
+.gm .ic,.dr .ic{width:52px;height:52px;min-height:0;margin:0;padding:0;border:1px solid #8884;background:#8881;color:inherit;border-radius:50%;display:grid;place-items:center}.dr .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.gm .ic.on,.dr .ic.on{background:#1fae78;border-color:#1fae78;color:#fff}
 .gm .players{width:100%;max-width:400px;display:flex;justify-content:space-between;align-items:center;gap:6px}.gm .players>b{flex:1;text-align:center}
 .gm .p{display:flex;align-items:center;gap:8px}.gm .who{display:grid;justify-items:center;gap:4px;font-size:.85rem}.gm .who span{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gm .who img{width:66px;height:66px;border-radius:50%;object-fit:cover;border:4px solid transparent}.gm .turn img{border-color:#ffd54a;box-shadow:0 0 18px #ffd54a99}.gm .gone img{visibility:hidden}
@@ -19,6 +19,58 @@
   const b = (textContent, className, onclick) => h('button', { type: 'button', textContent, className, onclick });
   const leave = () => { stopRecording(false); leaveTyping(); chat = null; nav.hidden = true; };
   const uid = async () => (await sb.auth.getUser()).data.user.id;
+
+  // المايك: يبدأ مغلقاً، مع إلغاء الصدى وتقليل الضجيج
+  function voiceKit(ch, my, other, offerer) {
+    const audio = h('audio', { autoplay: true });
+    let pc, sender, track, open = false, ice = [], dead = false;
+    const tx = (event, data = {}) => ch.send({ type: 'broadcast', event, payload: { from: my, ...data } });
+    const on = (event, fn) => ch.on('broadcast', { event }, ({ payload: p }) => { if (p.from === other) fn(p); });
+    const peer = () => {
+      pc?.close(); ice = [];
+      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      pc.onicecandidate = e => e.candidate && tx('ice', { c: e.candidate });
+      pc.ontrack = e => { audio.srcObject = new MediaStream([e.track]); audio.play().catch(() => {}); };
+    };
+    const flush = async () => { for (const c of ice.splice(0)) await pc.addIceCandidate(c); };
+    on('hi', async () => {
+      if (!offerer) return tx('hi');
+      peer(); sender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
+      if (track) await sender.replaceTrack(track);
+      await pc.setLocalDescription(await pc.createOffer()); tx('sdp', { d: pc.localDescription });
+    });
+    on('sdp', async ({ d }) => {
+      if (d.type === 'offer') {
+        peer(); await pc.setRemoteDescription(d);
+        const t = pc.getTransceivers()[0]; t.direction = 'sendrecv'; sender = t.sender;
+        if (track) await sender.replaceTrack(track);
+        await pc.setLocalDescription(await pc.createAnswer()); tx('sdp', { d: pc.localDescription });
+      } else await pc.setRemoteDescription(d);
+      await flush();
+    });
+    on('ice', async ({ c }) => { if (pc?.remoteDescription) await pc.addIceCandidate(c); else ice.push(c); });
+
+    const WAVES = '<path d="M16 9a4 4 0 010 6M19 6a8 8 0 010 12"/>';
+    const spk = b('', 'ic on', () => {
+      audio.muted = !audio.muted;
+      spk.className = audio.muted ? 'ic' : 'ic on';
+      spk.innerHTML = svg(SPK + (audio.muted ? '<path d="M3 3l18 18"/>' : WAVES));
+    });
+    spk.innerHTML = svg(SPK + WAVES); spk.ariaLabel = L('الصوت');
+    const mic = b('', 'ic', async () => {
+      if (!track) {
+        try { track = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).getAudioTracks()[0]; }
+        catch { return say('اسمح باستعمال الميكروفون'); }
+        if (dead) return track.stop();
+        await sender?.replaceTrack(track);
+      }
+      open = !open; track.enabled = open;
+      mic.className = open ? 'ic on' : 'ic'; mic.innerHTML = svg(MIC + (open ? '' : '<path d="M3 3l18 18"/>'));
+    });
+    mic.innerHTML = svg(MIC + '<path d="M3 3l18 18"/>'); mic.ariaLabel = L('المايك');
+    return { spk, mic, audio, tx, on, hello: () => tx('hi'), stop: () => { dead = true; track?.stop(); pc?.close(); } };
+  }
+  window.voiceKit = voiceKit;
 
   let round = new Set();
   async function lobby(u) {
@@ -99,39 +151,12 @@
     }
     const quit = b('انسحب', '', () => move(-1));
 
-    // المايك: يبدأ مغلقاً، مع إلغاء الصدى وتقليل الضجيج
-    const audio = h('audio', { autoplay: true }), offerer = g.x === my;
-    let pc, sender, track, open = false, ice = [];
-    const tx = (event, data = {}) => ch.send({ type: 'broadcast', event, payload: { from: my, ...data } });
-    const peer = () => {
-      pc?.close(); ice = [];
-      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-      pc.onicecandidate = e => e.candidate && tx('ice', { c: e.candidate });
-      pc.ontrack = e => { audio.srcObject = new MediaStream([e.track]); audio.play().catch(() => {}); };
-    };
-    const flush = async () => { for (const c of ice.splice(0)) await pc.addIceCandidate(c); };
-    const on = (event, fn) => ch.on('broadcast', { event }, ({ payload: p }) => { if (p.from === u.id) fn(p); });
     const ch = sb.channel('game:' + g.id, { config: { presence: { key: my } } });
     ch.on('presence', { event: 'sync' }, () => { his.el.classList.toggle('gone', !(u.id in ch.presenceState())); });
-    on('hi', async () => {
-      if (!offerer) return tx('hi');
-      peer(); sender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
-      if (track) await sender.replaceTrack(track);
-      await pc.setLocalDescription(await pc.createOffer()); tx('sdp', { d: pc.localDescription });
-    });
-    on('sdp', async ({ d }) => {
-      if (d.type === 'offer') {
-        peer(); await pc.setRemoteDescription(d);
-        const t = pc.getTransceivers()[0]; t.direction = 'sendrecv'; sender = t.sender;
-        if (track) await sender.replaceTrack(track);
-        await pc.setLocalDescription(await pc.createAnswer()); tx('sdp', { d: pc.localDescription });
-      } else await pc.setRemoteDescription(d);
-      await flush();
-    });
-    on('ice', async ({ c }) => { if (pc?.remoteDescription) await pc.addIceCandidate(c); else ice.push(c); });
+    const voice = voiceKit(ch, my, u.id, g.x === my), { tx, on } = voice;
     const refresh = async () => { const r = await sb.from('games').select('*').eq('id', g.id).single(); if (r.data) render(r.data); };
     ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: 'id=eq.' + g.id }, p => render(p.new))
-      .subscribe(s => { if (s === 'SUBSCRIBED') { ch.track({}); tx('hi'); refresh(); } });
+      .subscribe(s => { if (s === 'SUBSCRIBED') { ch.track({}); voice.hello(); refresh(); } });
 
     const spk = b('', 'ic on', () => {
       audio.muted = !audio.muted;
@@ -166,10 +191,10 @@
     const bar = topBar('إكس أو', () => lobby(u), again);
     const view_ = h('div', {}, bar, h('div', { className: 'gm' },
       h('div', { className: 'players' }, mine.el, status, his.el),
-      h('div', { className: 'grid3' }, ...cells), h('div', { className: 'row2' }, spk, mic), quit, audio));
+      h('div', { className: 'grid3' }, ...cells), h('div', { className: 'row2' }, voice.spk, voice.mic), quit, voice.audio));
     show(view_); render(g); count();
     his.el.classList.add('gone');
-    const watch = setInterval(() => { if (view_.isConnected) return; clearInterval(watch); track?.stop(); pc?.close(); sb.removeChannel(ch); }, 700);
+    const watch = setInterval(() => { if (view_.isConnected) return; clearInterval(watch); voice.stop(); sb.removeChannel(ch); }, 700);
   }
 
   // بطاقة التحدي: زر الدخول قبل اللعب، ثم النتيجة بدون زر
