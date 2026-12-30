@@ -42,7 +42,7 @@
     });
     const panel = h('div', { className: 'row2', dir: 'ltr', hidden: true }, b('−', '', () => set(+inp.value - 100)), inp, b('+', '', () => set(+inp.value + 100)), start);
     const items = ['إكس أو', 'لعبة الذاكرة', 'ارسم وخمّن'].map((t, i) => {
-      const el = b(t, 'item', () => { if (i) return say('قريباً'); if (g) return play(u, g, my); panel.hidden = !panel.hidden; });
+      const el = b(t, 'item', () => { if (i === 2) { drawPanel.hidden = !drawPanel.hidden; return; } if (i) return say('قريباً'); if (g) return play(u, g, my); panel.hidden = !panel.hidden; });
       el.style.animationDelay = i * .12 + 's'; return el;
     });
     const box = h('div', { className: 'gm' });
@@ -52,6 +52,9 @@
       past.innerHTML = svg('<path d="M3 12a9 9 0 109-9 9 9 0 00-7 3.5M5 3v4h4M12 8v4l3 2"/>');
       return h('div', { className: 'gwrap' }, h('div', { className: 'gbox' }, h('div', { className: 'grow' }, el, past)));
     });
+    const drawPanel = window.drawGame.setup(u);
+    drawPanel.hidden = true;
+    rows[2].append(drawPanel);
     rows[0].append(panel);
     box.append(...rows);
     show(h('div', {}, topBar('الألعاب', () => openChat(u)), box));
@@ -222,6 +225,7 @@
   }
   // سجل المباريات المنتهية بينكما
   async function log(u, game) {
+    if (game === 2) return window.drawGame.log(u);
     leave();
     const my = await uid();
     const r = await sb.from('games').select('*').eq('done', true).or(`and(x.eq.${my},o.eq.${u.id}),and(x.eq.${u.id},o.eq.${my})`);
