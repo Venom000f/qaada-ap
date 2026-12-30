@@ -44,6 +44,7 @@
   feed = instant(feed, '.threads');
   chats = instant(chats, '.page:has(> .brandbar)');
   profile = instant(profile, '.profile', a => !a[0] || a[0].id === me?.id);
+  addEventListener('turbo-fresh', () => { if (view.firstElementChild?.matches('.threads') && view.scrollTop < 100) feed(); });
   // عند الخروج من الحساب نمسح المحفوظ
   sb.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') kept.clear(); });
 })();

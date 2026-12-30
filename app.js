@@ -46,7 +46,7 @@ const show = (...c) => {
 const tab = i => [...nav.children].forEach((b, j) => b.classList.toggle('on', i === j));
 const btn = (textContent, onclick) => h('button', { type: 'button', textContent, onclick });
 const NOPIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#1877ff"/><circle cx="50" cy="39" r="17" fill="#fff"/><path d="M19 79c2-17 15-21 31-21s29 4 31 21c-9 7-53 7-62 0z" fill="#fff"/></svg>');
-const pic = u => h('img', { src: u || NOPIC, className: 'av', alt: '' });
+const pic = u => h('img', { loading: 'lazy', decoding: 'async', src: u || NOPIC, className: 'av', alt: '' });
 const row = (u, ...x) => h('div', { className: 'row' }, pic(u.avatar), named(h('b', { textContent: u.username }), u.id), ...x);
 
 // توثيق الحساب: نجمة واسم ذهبي دائماً، وأول البحث وخصم 30% لمدة 30 يوماً
@@ -97,6 +97,13 @@ const kept = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { 
 async function up(file) {
   if (file.size > 50e6) { say('الملف أكبر من 50 ميغا'); throw new Error('size'); }
   say('جارٍ الرفع…');
+  if (file.type === 'image/jpeg' && file.size > 3e5) try {
+    const bm = await createImageBitmap(file), k = Math.min(1, 1440 / Math.max(bm.width, bm.height));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(bm.width * k), height: Math.round(bm.height * k) });
+    c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+    const small = await new Promise(done => c.toBlob(done, 'image/jpeg', 0.82));
+    if (small && small.size < file.size) file = new File([small], 'photo.jpg', { type: 'image/jpeg' });
+  } catch {}
   const path = `${me.id}/${crypto.randomUUID()}.${file.name.split('.').pop()}`;
   ok(await sb.storage.from('media').upload(path, file));
   return { path, url: sb.storage.from('media').getPublicUrl(path).data.publicUrl };
@@ -447,13 +454,18 @@ const link = (u, ...x) => { const r = row(u, ...x); r.querySelectorAll('.av, b')
 function toggle(table, p, on, count) {
   const n = h('small', { textContent: count || '' });
   const b = ib(table === 'post_likes' ? 'heart' : 'save', table === 'post_likes' ? 'إعجاب' : 'حفظ', async () => {
+    // يتغير الزر فوراً، ويرجع كما كان إذا فشل الإرسال
     b.disabled = true;
-    try {
-      const key = { post_id: p.id, user_id: me.id };
-      ok(on ? await sb.from(table).delete().match(key) : await sb.from(table).insert(key));
+    const flip = () => {
       on = !on; b.classList.toggle('full', on);
       if (count !== undefined) { count += on ? 1 : -1; n.textContent = count || ''; }
-    } finally { b.disabled = false; }
+    };
+    flip();
+    try {
+      const key = { post_id: p.id, user_id: me.id };
+      ok(on ? await sb.from(table).insert(key) : await sb.from(table).delete().match(key));
+    } catch (e) { flip(); throw e; }
+    finally { b.disabled = false; }
   });
   b.classList.toggle('full', on); b.classList.add(table);
   if (count !== undefined) b.append(n);
@@ -562,7 +574,7 @@ function post(p, likes, total, saved, followed) {
   const avatar = pic(u.avatar); avatar.onclick = open;
   let m = null;
   if (p.url) {
-    m = p.video ? h('video', { src: p.url, loop: true, muted: true, playsInline: true, controls: true }) : h('img', { src: p.url, alt: p.caption || '', loading: 'lazy' });
+    m = p.video ? h('video', { src: p.url, loop: true, muted: true, playsInline: true, controls: true }) : h('img', { loading: 'lazy', decoding: 'async', src: p.url, alt: p.caption || '', loading: 'lazy' });
     if (p.video) seen.observe(m);
   }
   const el = h('article', {});
@@ -590,21 +602,34 @@ const short = n => n >= 1e6 ? Math.floor(n / 1e5) / 10 + 'M' : n >= 1e3 ? Math.f
 const POSTS = '*,profiles!user_id(username,avatar)';
 async function feed() {
   tab(0); viewFrom = 'home';
-  let list = ok(await sb.from('posts').select(POSTS).is('highlight', null).order('created_at', { ascending: false }).limit(30));
-  await loadStars();
-  const hot = (await sb.rpc('fon_boosted')).data || [];
+  const newest = () => sb.from('posts').select(POSTS).is('highlight', null).order('created_at', { ascending: false });
+  const [first, boost] = await Promise.all([newest().limit(10).then(ok), sb.rpc('fon_boosted'), loadStars().catch(() => {})]);
+  let list = first;
+  const hot = boost.data || [];
   hotIds = new Set(hot);
-  if (hot.length) {
-    const top = ok(await sb.from('posts').select(POSTS).in('id', hot));
-    list = [...top, ...list.filter(p => !hot.includes(p.id))];
-  }
+  const [top, vip] = await Promise.all([
+    hot.length ? sb.from('posts').select(POSTS).in('id', hot).then(ok) : [],
+    stars.size ? newest().in('user_id', [...stars.keys()]).limit(2).then(r => r.data || []) : []
+  ]);
+  if (hot.length) list = [...top, ...list.filter(p => !hot.includes(p.id))];
   // 5%: منشور من كل 20 لحساب موثق
-  if (stars.size) {
-    const vip = (await sb.from('posts').select(POSTS).is('highlight', null).in('user_id', [...stars.keys()]).order('created_at', { ascending: false }).limit(2)).data || [];
-    vip.forEach((p, i) => { list = list.filter(x => x.id !== p.id); list.splice(i * 20 + 4, 0, p); });
-  }
+  vip.forEach((p, i) => { list = list.filter(x => x.id !== p.id); list.splice(i * 20 + 4, 0, p); });
   const ask = h('div', { className: 'ask', onclick: compose }, pic(me.avatar), h('span', { textContent: 'ما الجديد؟' }));
   show(h('div', { className: 'threads' }, h('h1', { className: 'homebar' }, 'Lovia', ib('play', 'فيديوهات', () => videosPage())), storiesRow(), ask, ...await cards(list), !list.length && h('p', { className: 'page', textContent: 'لا توجد منشورات بعد' })));
+  if (first.length === 10) more(view.firstElementChild, first[9].created_at, new Set(list.map(p => p.id)));
+}
+function more(box, before, have) {
+  const end = h('div', { className: 'more', textContent: '…' });
+  const io = new IntersectionObserver(async ([e]) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    try {
+      const next = ok(await sb.from('posts').select(POSTS).is('highlight', null).lt('created_at', before).order('created_at', { ascending: false }).limit(10));
+      end.replaceWith(...await cards(next.filter(p => !have.has(p.id))));
+      if (next.length === 10) more(box, next[9].created_at, have);
+    } catch { end.remove(); }
+  }, { rootMargin: '600px' });
+  box.append(end); io.observe(end);
 }
 
 // نفس حساب السعر الموجود في دالة fon_boost بالسيرفر
@@ -1335,7 +1360,7 @@ async function wallet() {
 }
 
 const topBar = (title, back, end) => h('div', { className: 'top' }, back && ib('back', 'رجوع', back), h('b', { textContent: title }), h('span', { className: 'grow' }), end);
-const photoOf = p => p.video ? h('video', { src: p.url, muted: true, preload: 'metadata' }) : p.url ? h('img', { src: p.url, alt: '' }) : h('span', { dir: 'auto', textContent: p.caption });
+const photoOf = p => p.video ? h('video', { src: p.url, muted: true, preload: 'metadata' }) : p.url ? h('img', { loading: 'lazy', decoding: 'async', src: p.url, alt: '' }) : h('span', { dir: 'auto', textContent: p.caption });
 
 async function profile(u = me, src = 'profile') {
   const own = u.id === me.id;
@@ -1644,7 +1669,7 @@ async function start() {
     keep('me', me);
   }
   keepAccount(session);
-  await loadStars().catch(() => {});
+  loadStars().catch(() => {});
   paint(); drawNav(); nav.hidden = false; navBadge(); actBadge().catch(() => {}); if (!document.documentElement.classList.contains('bubble')) {
     const shared = Number(new URLSearchParams(location.search).get('post'));
     shared ? openShared(shared) : feed();
@@ -1865,7 +1890,7 @@ function setActBadge(n) {
 }
 async function actBadge() {
   if (!me) return;
-  const items = await activityItems(), seen = actSeen();
+  const { items } = await actLoad(), seen = actSeen();
   // أول مرة: القديم كله يعتبر مقروءاً
   if (!seen) { keep(actKey(), items.map(i => i.key)); return setActBadge(0); }
   const old = new Set(seen);
@@ -1932,13 +1957,27 @@ async function search() {
   await run();
 }
 
-async function activity() {
-  chat = null; nav.hidden = false; tab(1);
+// آخر إشعارات محمّلة، حتى تفتح الصفحة فوراً
+let actCache;
+async function actLoad() {
   const [items, followed] = await Promise.all([activityItems(), rowsOf(sb.from('follows').select('following_id').eq('follower_id', me.id))]);
   const who = [...new Set(items.map(i => i.who))];
   const users = new Map((who.length ? await rowsOf(sb.from('profiles').select('*').in('id', who)) : []).map(u => [u.id, u]));
+  return actCache = { of: me.id, items, followed, users };
+}
+async function activity() {
+  const had = actCache?.of === me.id && actCache;
+  const data = had || await actLoad();
+  const seen = actSeen();
+  paintActivity(data, seen);
+  if (!had) return;
+  const page = view.firstElementChild, sign = d => d.items.map(i => i.key).join() + d.followed.length;
+  const fresh = await actLoad();
+  if (page.isConnected && sign(fresh) !== sign(had)) paintActivity(fresh, seen);
+}
+function paintActivity({ items, followed, users }, seen) {
   const following = new Set(followed.map(f => f.following_id));
-  const seen = actSeen(), old = new Set(seen || items.map(i => i.key));
+  const old = new Set(seen || items.map(i => i.key));
   keep(actKey(), items.map(i => i.key)); setActBadge(0);
   const text = { like: 'أعجب بمنشورك', comment: 'علّق:', follow: 'بدأ بمتابعتك', friend: 'أرسل طلب صداقة', ask: 'طلب متابعتك' };
   const marks = { like: ['♥', 'red'], comment: ['💬', 'blue'], follow: ['+', 'violet'], friend: ['+', 'green'], ask: ['?', 'violet'] };
