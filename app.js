@@ -329,26 +329,77 @@ function signupPage() {
     Object.assign(btn('لدي حساب بالفعل', () => auth()), { className: 'link' })));
 }
 
+// صورة الحساب: دائرة تضغطها، ثم تحرّك الصورة وتكبّرها داخلها
+for (const [ar, fr, en, es] of [['إضافة صورة', 'Ajouter une photo', 'Add a photo', 'Añadir foto'], ['حرّك الصورة وكبّرها', 'Déplacez et zoomez', 'Move and zoom', 'Mueve y amplía'], ['استعمال', 'Utiliser', 'Use', 'Usar'], ['إلغاء إنشاء الحساب', 'Annuler la création du compte', 'Cancel account creation', 'Cancelar la creación de la cuenta']]) {
+  FR[ar] = fr; EN[ar] = en; ES[ar] = es;
+}
+function avatarPicker() {
+  const out = { file: null }, S = 640;
+  const input = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  const face = h('span', { className: 'face' }), cam = h('span', { className: 'cam' }), hint = h('small', { textContent: 'إضافة صورة' });
+  face.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 21c0-8 17-8 17 0z"/></svg>';
+  cam.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"/></svg>';
+  const crop = img => {
+    const cv = h('canvas', { width: S, height: S }), g = cv.getContext('2d');
+    const zoom = h('input', { type: 'range', min: 1, max: 4, step: .01, value: 1, ariaLabel: 'حرّك الصورة وكبّرها' });
+    const base = S / Math.min(img.width, img.height);
+    let z = 1, x = (S - img.width * base) / 2, y = (S - img.height * base) / 2, last = null;
+    const draw = (mask = true) => {
+      const w = img.width * base * z, hh = img.height * base * z;
+      // الصورة تبقى تغطي الدائرة كلها
+      x = Math.min(0, Math.max(S - w, x)); y = Math.min(0, Math.max(S - hh, y));
+      g.clearRect(0, 0, S, S); g.drawImage(img, x, y, w, hh);
+      if (!mask) return;
+      g.fillStyle = '#000a'; g.beginPath(); g.rect(0, 0, S, S); g.moveTo(S - 4, S / 2); g.arc(S / 2, S / 2, S / 2 - 4, 0, 2 * Math.PI); g.fill('evenodd');
+      g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 4, 0, 2 * Math.PI); g.stroke();
+    };
+    zoom.oninput = () => { const k = zoom.value / z; z = +zoom.value; x = S / 2 - (S / 2 - x) * k; y = S / 2 - (S / 2 - y) * k; draw(); };
+    cv.onpointerdown = e => { last = e; cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = e => { if (!last) return; const k = S / cv.clientWidth; x += (e.clientX - last.clientX) * k; y += (e.clientY - last.clientY) * k; last = e; draw(); };
+    cv.onpointerup = cv.onpointercancel = () => { last = null; };
+    const box = h('div', { className: 'avcrop' }, h('b', { textContent: 'حرّك الصورة وكبّرها' }), cv, zoom, h('div', {},
+      h('button', { type: 'button', textContent: 'إلغاء', onclick: () => box.remove() }),
+      h('button', { type: 'button', className: 'ok', textContent: 'استعمال', onclick: () => {
+        draw(false);
+        cv.toBlob(blob => {
+          out.file = new File([blob], 'avatar.jpg', { type: 'image/jpeg' });
+          face.replaceChildren(); face.style.backgroundImage = `url(${cv.toDataURL('image/jpeg', .9)})`;
+          hint.textContent = L('تغيير الصورة'); box.remove();
+        }, 'image/jpeg', .9);
+      } })));
+    document.body.append(box); draw();
+  };
+  input.onchange = () => {
+    const f = input.files[0]; input.value = '';
+    if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => { URL.revokeObjectURL(url); crop(img); };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
+  out.el = h('div', { className: 'avpick' }, h('button', { type: 'button', ariaLabel: 'إضافة صورة', onclick: () => input.click() }, face, cam), hint, input);
+  return out;
+}
 async function setup(id) {
   const info = (await sb.auth.getSession()).data.session?.user.user_metadata || {};
   const full = h('input', { placeholder: 'الاسم', maxLength: 30, value: (info.full_name || '').slice(0, 30) });
   const name = h('input', { placeholder: 'اسم المستخدم', minLength: 2, maxLength: 20, required: true, pattern: '[^@]+' });
-  const photo = h('input', { type: 'file', accept: 'image/*' });
+  const photo = avatarPicker();
   // من دخل بـ Google لم يختر اهتماماته بعد
   const likes = info.likes ? null : likePicker();
-  show(h('form', { className: 'page auth', onsubmit: async e => {
+  show(h('form', { className: 'page auth finish', onsubmit: async e => {
     e.preventDefault(); me = { id };
     let avatar = null;
-    if (photo.files[0]) try { avatar = (await up(photo.files[0])).url; } catch { say('تعذر رفع الصورة، يمكنك إضافتها لاحقاً'); }
+    if (photo.file) try { avatar = (await up(photo.file)).url; } catch { say('تعذر رفع الصورة، يمكنك إضافتها لاحقاً'); }
     ok(await sb.from('profiles').insert({ id, username: name.value.trim(), avatar }));
     const extra = { badges: likes ? [...likes.picked] : info.likes.filter(x => LIKES.includes(x)) };
     if (full.value.trim()) extra.display_name = full.value.trim();
     await sb.from('profiles').update(extra).eq('id', id);
     start();
-  } }, authHead(), h('h2', { textContent: 'أكمل حسابك' }), full, name, h('label', {}, 'صورة الحساب', photo),
+  } }, authHead(), h('h2', { textContent: 'أكمل حسابك' }), photo.el, full, name,
     likes && h('b', { textContent: 'اختر ما تحب' }), likes?.el, h('button', { className: 'main', textContent: 'حفظ' }),
     // للرجوع إلى شاشة الدخول دون إكمال الحساب
-    h('button', { type: 'button', className: 'link', textContent: 'إلغاء', onclick: async () => { clearCache(); await sb.auth.signOut({ scope: 'local' }); location.reload(); } })));
+    h('button', { type: 'button', className: 'link', textContent: 'إلغاء إنشاء الحساب', onclick: async () => { clearCache(); await sb.auth.signOut({ scope: 'local' }); location.reload(); } })));
 }
 
 const seen = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? x.target.play().catch(() => {}) : x.target.pause()), { threshold: .6 });
