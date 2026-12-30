@@ -137,12 +137,15 @@ async function googleLogin() {
 }
 // يناديها التطبيق بعد الرجوع من المتصفح. الرمز لا يعمل إلا على الجهاز الذي بدأ الدخول (PKCE)
 window.oauthDone = async link => {
-  const code = new URLSearchParams(String(link).split('?')[1]?.split('#')[0] || '').get('code');
-  if (!code) return say('تعذر الدخول بـ Google');
+  const q = new URLSearchParams(String(link).split(/[?#]/).slice(1).join('&'));
+  const code = q.get('code');
+  // نعرض السبب الحقيقي حتى نعرف أين الخلل
+  const fail = why => say(L('تعذر الدخول بـ Google') + (why ? ': ' + why : ''));
+  if (!code) return fail(q.get('error_description'));
   const { data: { session } } = await sb.auth.getSession();
   if (session) return;
   const r = await sb.auth.exchangeCodeForSession(code);
-  if (r.error) return say('تعذر الدخول بـ Google');
+  if (r.error) return fail(r.error.message);
   await start();
 };
 
