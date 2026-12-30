@@ -47,7 +47,12 @@
     });
     const box = h('div', { className: 'gm' });
     if (g) box.append(b('ارجع للعبة', 'main', () => play(u, g, my)));
-    box.append(items[0], panel, items[1], items[2], b('السجل', 'item', () => log(u).catch(() => say('تعذر فتح الألعاب'))));
+    const rows = items.map((el, i) => {
+      const past = h('button', { type: 'button', className: 'past', ariaLabel: L('السجل'), onclick: () => log(u, i).catch(() => say('تعذر فتح الألعاب')) });
+      past.innerHTML = svg('<path d="M3 12a9 9 0 109-9 9 9 0 00-7 3.5M5 3v4h4M12 8v4l3 2"/>');
+      return h('div', { className: 'grow' }, el, past);
+    });
+    box.append(rows[0], panel, rows[1], rows[2]);
     show(h('div', {}, topBar('الألعاب', () => openChat(u)), box));
   }
 
@@ -164,13 +169,14 @@
   }
 
   // بطاقة التحدي: زر الدخول قبل اللعب، ثم النتيجة بدون زر
-  for (const [ar, fr, en, es] of [['انضم', 'Rejoindre', 'Join', 'Entrar'], ['الفائز', 'Gagnant', 'Winner', 'Ganador'], ['أنت', 'Vous', 'You', 'Tú'], ['جولات', 'manches', 'rounds', 'rondas'], ['تعادل، ما ربح أحد', 'Égalité, personne ne gagne', 'Draw, nobody won', 'Empate, nadie ganó'], ['انتهت اللعبة', 'Partie terminée', 'Game over', 'Partida terminada'], ['إكس أو', 'Morpion', 'Tic-tac-toe', 'Tres en raya'], ['ضد', 'contre', 'vs', 'contra'], ['الجولات', 'Manches', 'Rounds', 'Rondas'], ['النتيجة', 'Score', 'Score', 'Marcador'], ['الكوينز', 'Coins', 'Coins', 'Monedas'], ['السجل', 'Historique', 'History', 'Historial'], ['لا توجد ألعاب بعد', 'Aucune partie pour le moment', 'No games yet', 'Aún no hay partidas']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+  for (const [ar, fr, en, es] of [['انضم', 'Rejoindre', 'Join', 'Entrar'], ['الفائز', 'Gagnant', 'Winner', 'Ganador'], ['أنت', 'Vous', 'You', 'Tú'], ['جولات', 'manches', 'rounds', 'rondas'], ['تعادل، ما ربح أحد', 'Égalité, personne ne gagne', 'Draw, nobody won', 'Empate, nadie ganó'], ['انتهت اللعبة', 'Partie terminée', 'Game over', 'Partida terminada'], ['إكس أو', 'Morpion', 'Tic-tac-toe', 'Tres en raya'], ['ضد', 'contre', 'vs', 'contra'], ['الجولات', 'Manches', 'Rounds', 'Rondas'], ['النتيجة', 'Score', 'Score', 'Marcador'], ['الكوينز', 'Coins', 'Coins', 'Monedas'], ['السجل', 'Historique', 'History', 'Historial'], ['لا توجد ألعاب بعد', 'Aucune partie pour le moment', 'No games yet', 'Aún no hay partidas'], ['الألعاب', 'Jeux', 'Games', 'Juegos'], ['لعبة الذاكرة', 'Jeu de mémoire', 'Memory game', 'Juego de memoria'], ['ارسم وخمّن', 'Dessine et devine', 'Draw and guess', 'Dibuja y adivina'], ['بدأ', 'Commencer', 'Start', 'Empezar'], ['ارجع للعبة', 'Revenir au jeu', 'Back to game', 'Volver al juego'], ['تعذر بدء اللعبة', 'Impossible de lancer la partie', 'Could not start the game', 'No se pudo iniciar la partida'], ['تعذر فتح الألعاب', 'Impossible d’ouvrir les jeux', 'Could not open games', 'No se pudieron abrir los juegos'], ['ليس دورك أو تعذرت الحركة', 'Ce n’est pas ton tour ou le coup a échoué', 'Not your turn or the move failed', 'No es tu turno o falló la jugada']]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
   document.head.append(h('style', { textContent: `.chat .msgs p.gcard,.chat .msgs p.gcard.mine{width:290px;max-width:88%;flex:none;padding:10px 12px 4px;border:1.5px solid #e6c065;border-radius:24px;background:linear-gradient(135deg,#123a31,#081c17);color:#fff}
 .gc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:start}.gc i{width:44px;height:44px;border-radius:50%;border:2px solid #e6c065;background:#e6c06522;color:#e6c065;display:grid;place-items:center}
 .gc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.gc b,.gc small{display:block}.gc small{opacity:.7}
 .gres{display:grid;gap:6px;text-align:center}.gc h4,.gres h4{margin:0;color:#e6c065;font-size:.85rem}
 .gres .stats{display:flex;justify-content:space-around;border-top:1px solid #fff2;padding-top:6px}.gres .stats span{display:grid}.gres small{opacity:.65;font-size:.72rem}.gres .gcoin{color:#e6c065}
 .glog{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 14px;border-radius:18px;background:#8881;border:1px solid #8884}.glog small{grid-column:1/-1;opacity:.55;font-size:.7rem}
+.grow{width:100%;display:flex;gap:8px;align-items:center}.grow .item{flex:1}.gm .grow .past{flex:none;width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center;border-color:#27a35a;background:#27a35a26;color:#4fd17d}.past svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .gc button{min-height:0;width:auto;margin:0;border:0;border-radius:99px;padding:9px 20px;background:#e6c065;color:#122019;font-weight:700}.gc .pts{color:#e6c065;font-size:1.1rem;font-weight:700}` }));
   const PAD = '<path d="M7 8h10a5 5 0 014 8c-2 2-4-1-5-1H8c-1 0-3 3-5 1a5 5 0 014-8zM8 10v3M6.5 11.5h3M15 11h.01M17 12.500h.01"/>';
   const CUP = '<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v5M8 20h8"/>';
@@ -198,6 +204,8 @@
       return;
     }
     box.className = 'gres';
+    const won = done.filter(g => g.winner);
+    if (done.length && !won.length) return box.replaceChildren(name, h('b', { textContent: L('تعادل') }));
     if (!done.length) return box.replaceChildren(name, h('b', { textContent: L('انتهت اللعبة') }));
     const mine = done.filter(g => g.winner === my).length, his = done.filter(g => g.winner === u.id).length;
     const [first, second] = his > mine ? [u.username, L('أنت')] : [L('أنت'), u.username];
@@ -205,25 +213,26 @@
     const points = Math.abs(mine - his) * stake;
     box.replaceChildren(name,
       h('b', { textContent: mine === his ? `${first} ${L('ضد')} ${second} · ${L('تعادل')}` : `🏆 ${first} ${L('ضد')} ${second}` }),
-      h('span', { className: 'stats' }, cell(L('الجولات'), done.length), cell(L('النتيجة'), `${Math.max(mine, his)} - ${Math.min(mine, his)}`),
+      h('span', { className: 'stats' }, cell(L('الجولات'), won.length), cell(L('النتيجة'), `${Math.max(mine, his)} - ${Math.min(mine, his)}`),
         ...(points ? [cell(L('الكوينز'), '+' + points, 'gcoin')] : [])));
   }
   // سجل المباريات المنتهية بينكما
-  async function log(u) {
+  async function log(u, game) {
     leave();
     const my = await uid();
     const r = await sb.from('games').select('*').eq('done', true).or(`and(x.eq.${my},o.eq.${u.id}),and(x.eq.${u.id},o.eq.${my})`);
     if (r.error) throw r.error;
+    const played = game ? [] : (r.data || []).filter(g => g.winner);
     let mine = 0, his = 0;
-    const rows = (r.data || []).sort((p, q) => String(p.created_at || '').localeCompare(String(q.created_at || ''))).map(g => {
-      if (g.winner === my) mine++; else if (g.winner === u.id) his++;
+    const rows = played.sort((p, q) => String(p.created_at || '').localeCompare(String(q.created_at || ''))).map(g => {
+      if (g.winner === my) mine++; else his++;
       const when = g.created_at ? new Date(g.created_at).toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
       return h('div', { className: 'glog' },
-        h('b', { textContent: g.winner ? `🏆 ${L('الفائز')}: ${g.winner === my ? L('أنت') : u.username}` : L('تعادل') }),
+        h('b', { textContent: `🏆 ${L('الفائز')}: ${g.winner === my ? L('أنت') : u.username}` }),
         h('span', { dir: 'ltr', textContent: `${mine} - ${his}` }),
-        h('small', { textContent: [L('إكس أو'), g.winner && g.stake ? `+${g.stake}` : '', when].filter(Boolean).join(' · ') }));
+        h('small', { textContent: [L('إكس أو'), g.stake ? `+${g.stake}` : '', when].filter(Boolean).join(' · ') }));
     }).reverse();
-    show(h('div', {}, topBar('السجل', () => lobby(u)), h('div', { className: 'gm' }, ...(rows.length ? rows : [h('p', { textContent: L('لا توجد ألعاب بعد') })]))));
+    show(h('div', {}, topBar(L('السجل') + ' · ' + L(['إكس أو', 'لعبة الذاكرة', 'ارسم وخمّن'][game]), () => lobby(u)), h('div', { className: 'gm' }, ...(rows.length ? rows : [h('p', { textContent: L('لا توجد ألعاب بعد') })]))));
   }
 
   const plain = bubble;
