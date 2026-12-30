@@ -3,7 +3,8 @@ const FREE = {
   taken: ['💞','مرتبط','En couple','Taken','En pareja'], married: ['💍','متزوج','Marié(e)','Married','Casado/a'],
   single: ['🕊️','سنقل','Célibataire','Single','Soltero/a'], gamer: ['🎮','قيمر','Gamer','Gamer','Gamer'],
   travel: ['✈️','مسافر','Voyageur','Traveler','Viajero'], student: ['🎓','طالب','Étudiant','Student','Estudiante'],
-  artist: ['🎨','فنان','Artiste','Artist','Artista'], sport: ['⚽','رياضي','Sportif','Athlete','Deportista']
+  artist: ['🎨','فنان','Artiste','Artist','Artista'], sport: ['⚽','رياضي','Sportif','Athlete','Deportista'],
+  anime: ['✨','أنمي','Anime','Anime','Anime'], music: ['🎧','أغاني','Musique','Music','Música'], comedy: ['😂','ضحك','Humour','Comedy','Humor']
 };
 const SHOP = {
   online: ['🛒','بائع أونلاين','Vendeur en ligne','Online seller','Vendedor online'],
@@ -20,6 +21,9 @@ const text = (tag, t, p = {}) => h(tag, { dir: 'auto', ...p, textContent: t });
 
 // صف الشارات ورابط المتجر في الملف الشخصي
 const TRAIT_ICONS = {
+  anime: ['#e879f9', '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2zM19 3v4M17 5h4"/>'],
+  music: ['#22d3ee', '<path d="M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z"/>'],
+  comedy: ['#facc15', '<circle cx="12" cy="12" r="9"/><path d="M7.5 13.5a4.5 4.5 0 009 0zM8.5 9h.01M15.5 9h.01"/>'],
   gamer: ['#a78bfa', '<path d="M7 7h10a5 5 0 015 5l.4 3.5a2.6 2.6 0 01-4.6 2L15.5 15h-7l-2.3 2.5a2.6 2.6 0 01-4.6-2L2 12a5 5 0 015-5zM7.5 9.5v4M5.5 11.5h4M15.5 10.5h.01M17.5 13h.01"/>'],
   student: ['#60a5fa', '<path d="M2 9l10-5 10 5-10 5zM6 11.5V16c3 3 9 3 12 0v-4.5M22 9v6"/>'],
   taken: ['#f472b6', '<path d="M12 20s-8.5-5-8.5-11A4.6 4.6 0 0112 6.5 4.6 4.6 0 0120.5 9c0 6-8.5 11-8.5 11z"/>'],

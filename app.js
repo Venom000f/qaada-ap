@@ -3,8 +3,12 @@ const FR = Object.fromEntries(`البريد الإلكتروني=E-mail|كلمة
 const EN = Object.fromEntries(`Email|Password (min. 6 characters)|Sign in|Create new account|Complete your account|Username|Profile photo|Save|Already taken|Uploading…|New message|Home|Search|Post|Messages|Profile|Like|Comments|Add a comment|Close|Delete|Delete post?|Be the first to comment|What's new?|No posts yet|New post|Remove|Add photo or video|Posted|Back|Add|Accept|Pending|Search|No account with this name|Find and add friends to start chatting|Message…|Send|Send image|Voice message|Voice call|Video call|End|Answer|Calling…|Connected|Call ended|No answer|Follow|Unfollow|Message|posts|followers|following|Edit profile|Name|Bio|Change photo|Change banner|Settings|Language|Background color|Default color|Log out|New|Highlight name|Posts|Videos|Saved|m|h|d|now|App color|App background|Backgrounds|Promote|Buy views|Views left|Not now|Promoted|Changing name costs 100 FON|None|Hearts|Stars|Balls|Roses|Moons|Space|Games|Cats|Snow|Music|Day|Night|Nature|Ocean|Love|Free|Active|Owned|Tap to buy|Purchased|Following|Support|Your balance|Amount|Reason (optional)|Send|FON wallet|Claim daily gift|Already claimed, come back tomorrow|Send 10|Not enough balance|Send to friends|Sent|Theme|Current|White (day)|Black (night)|views`.split('|').map((v, i) => [Object.keys(FR)[i], v]));
 const ES = Object.fromEntries(`Correo|Contraseña (mín. 6 caracteres)|Entrar|Crear cuenta|Completa tu cuenta|Nombre de usuario|Foto de perfil|Guardar|Ya existe|Subiendo…|Nuevo mensaje|Inicio|Buscar|Publicar|Mensajes|Perfil|Me gusta|Comentarios|Añade un comentario|Cerrar|Eliminar|¿Eliminar publicación?|Sé el primero en comentar|¿Qué hay de nuevo?|Aún no hay publicaciones|Nueva publicación|Quitar|Añadir foto o video|Publicado|Atrás|Añadir|Aceptar|Pendiente|Buscar|No hay cuenta con ese nombre|Agrega amigos para chatear|Mensaje…|Enviar|Enviar imagen|Mensaje de voz|Llamada de voz|Videollamada|Colgar|Responder|Llamando…|Conectado|Llamada finalizada|Sin respuesta|Seguir|Dejar de seguir|Mensaje|publicaciones|seguidores|seguidos|Editar perfil|Nombre|Biografía|Cambiar foto|Cambiar portada|Ajustes|Idioma|Color de fondo|Color predeterminado|Cerrar sesión|Nuevo|Nombre del destacado|Publicaciones|Videos|Guardados|min|h|d|ahora|Color de la app|Fondo de la app|Fondos|Promocionar|Comprar vistas|Vistas restantes|Ahora no|Promocionado|Cambiar el nombre cuesta 100 FON|Ninguno|Corazones|Estrellas|Globos|Rosas|Lunas|Espacio|Juegos|Gatos|Nieve|Música|Día|Noche|Naturaleza|Océano|Amor|Gratis|Activo|Comprado|Toca para comprar|Compra realizada|Siguiendo|Apoyar|Tu saldo|Cantidad|Motivo (opcional)|Enviar|Cartera FON|Recibir regalo diario|Ya lo recibiste, vuelve mañana|Enviar 10|Saldo insuficiente|Enviar a amigos|Enviado|Tema|Actual|Blanco (día)|Negro (noche)|vistas`.split('|').map((v, i) => [Object.keys(FR)[i], v]));
 const DICT = { fr: FR, en: EN, es: ES }, NAMES = { ar: 'العربية', fr: 'Français', en: 'English', es: 'Español' };
-let lang = 'ar';
-try { lang = localStorage.getItem('lang') || 'ar'; } catch {}
+let lang = 'en';
+try {
+  lang = localStorage.getItem('lang');
+  // الإنجليزية عند أول تنزيل؛ من هو مسجل دخوله من قبل يبقى على العربية
+  if (!lang) { lang = Object.keys(localStorage).some(k => k.startsWith('sb-')) ? 'ar' : 'en'; localStorage.setItem('lang', lang); }
+} catch { lang ||= 'en'; }
 for (const [ar, fr, en, es] of [['ابحث عن محادثة', 'Chercher une discussion', 'Search chats', 'Buscar chat'], ['الكل', 'Tout', 'All', 'Todo'], ['غير مقروءة', 'Non lus', 'Unread', 'No leídos'], ['المفضلة', 'Favoris', 'Favorites', 'Favoritos'], ['أمس', 'Hier', 'Yesterday', 'Ayer'], ['لا توجد محادثات هنا', 'Aucune discussion', 'No chats here', 'No hay chats']]) {
   FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es;
 }
@@ -109,8 +113,6 @@ for (const [ar, fr, en, es] of [
   ['الدخول بالاسم غير مفعّل بعد، استعمل البريد', 'Connexion par nom pas encore activée, utilisez l’e-mail', 'Name login not enabled yet, use your email', 'Usa tu correo: el acceso por nombre aún no está activo']
 ]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
 
-// آخر حساب دخل من هذا الجهاز، ليظهر مثل انستا
-const lastAccount = () => { try { return JSON.parse(localStorage.getItem('lastacc')); } catch { return null; } };
 const authHead = () => h('div', { className: 'brand' }, h('img', { src: 'icon-512.png', alt: '' }), h('h1', { textContent: 'Lovia' }));
 function passField() {
   const input = h('input', { type: 'password', placeholder: 'كلمة السر', minLength: 6, required: true });
@@ -119,11 +121,107 @@ function passField() {
   return { input, el: h('div', { className: 'pass' }, input, eye) };
 }
 
+for (const [ar, fr, en, es] of [
+  ['حدّث التطبيق حتى تدخل بـ Google', 'Mettez à jour l’application pour utiliser Google', 'Update the app to use Google', 'Actualiza la app para usar Google'],
+  ['تعذر الدخول بـ Google', 'Connexion Google impossible', 'Google sign-in failed', 'No se pudo entrar con Google']
+]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+
+// Google لا يسمح بالدخول داخل التطبيق، لذلك يُفتح في المتصفح ثم يرجع إلى lovia://auth
+async function googleLogin() {
+  const app = !!window.Android;
+  if (app && !window.Android.oauth) return say('حدّث التطبيق حتى تدخل بـ Google');
+  const r = await sb.auth.signInWithOAuth({ provider: 'google', options: {
+    redirectTo: app ? 'lovia://auth' : location.origin + location.pathname, skipBrowserRedirect: app, queryParams: { prompt: 'select_account' } } });
+  if (r.error) return say('تعذر الدخول بـ Google');
+  if (app) window.Android.oauth(r.data.url);
+}
+// يناديها التطبيق بعد الرجوع من المتصفح. الرمز لا يعمل إلا على الجهاز الذي بدأ الدخول (PKCE)
+window.oauthDone = async link => {
+  const code = new URLSearchParams(String(link).split('?')[1]?.split('#')[0] || '').get('code');
+  if (!code) return say('تعذر الدخول بـ Google');
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) return;
+  const r = await sb.auth.exchangeCodeForSession(code);
+  if (r.error) return say('تعذر الدخول بـ Google');
+  await start();
+};
+
+for (const [ar, fr, en, es] of [
+  ['المتابعة عبر Google', 'Continuer avec Google', 'Continue with Google', 'Continuar con Google'], ['المتابعة عبر Facebook', 'Continuer avec Facebook', 'Continue with Facebook', 'Continuar con Facebook'],
+  ['اختر حساباً', 'Choisissez un compte', 'Choose an account', 'Elige una cuenta'], ['إضافة حساب', 'Ajouter un compte', 'Add account', 'Añadir cuenta'],
+  ['تبديل الحساب', 'Changer de compte', 'Switch account', 'Cambiar de cuenta'], ['إزالة', 'Retirer', 'Remove', 'Quitar'], ['إلغاء', 'Annuler', 'Cancel', 'Cancelar'],
+  ['إزالة هذا الحساب من الجهاز؟', 'Retirer ce compte de l’appareil ?', 'Remove this account from the device?', '¿Quitar esta cuenta del dispositivo?'],
+  ['انتهت الجلسة، ادخل من جديد', 'Session expirée, reconnectez-vous', 'Session expired, log in again', 'La sesión caducó, vuelve a entrar']
+]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+
+// ===== الحسابات المحفوظة على هذا الجهاز: التبديل بدون كلمة سر =====
+const accounts = () => { try { return JSON.parse(localStorage.getItem('accounts')) || []; } catch { return []; } };
+const saveAccounts = list => { try { localStorage.setItem('accounts', JSON.stringify(list)); } catch {} };
+function keepAccount(session) {
+  const old = accounts().find(x => x.id === session.user.id) || {};
+  const mine = me?.id === session.user.id ? { u: me.username, a: me.avatar } : {};
+  const acc = { ...old, ...mine, used: Date.now(), id: session.user.id, at: session.access_token, rt: session.refresh_token };
+  if (!acc.u) return;
+  saveAccounts(accounts().some(x => x.id === acc.id) ? accounts().map(x => x.id === acc.id ? acc : x) : [...accounts(), acc]);
+}
+// رسائل الحساب السابق لا تبقى على الشاشة
+const clearCache = () => { try { Object.keys(localStorage).filter(k => k === 'me' || /^(msgs|u)-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {} };
+// الخروج مع بقاء الحساب محفوظاً: نمسح الجلسة من التطبيق دون إلغائها في السيرفر
+function leaveAccount() {
+  window.Android?.notify?.('', '', ''); clearCache();
+  try { localStorage.removeItem(`sb-${new URL(SUPABASE_URL).host.split('.')[0]}-auth-token`); } catch {}
+  location.reload();
+}
+async function enterAccount(acc) {
+  if (acc.id === me?.id) return feed();
+  const r = await sb.auth.setSession({ access_token: acc.at, refresh_token: acc.rt });
+  if (r.error) { saveAccounts(accounts().filter(x => x.id !== acc.id)); say('انتهت الجلسة، ادخل من جديد'); return auth(true); }
+  keepAccount(r.data.session);
+  window.Android?.notify?.('', '', ''); clearCache(); location.reload();
+}
+// إزالة نهائية: تلغى الجلسة في السيرفر أيضاً
+async function removeAccount(acc) {
+  saveAccounts(accounts().filter(x => x.id !== acc.id));
+  if (acc.id === me?.id) { window.Android?.notify?.('', '', ''); clearCache(); await sb.auth.signOut({ scope: 'local' }); return location.reload(); }
+  const temp = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'removing' } });
+  const r = await temp.auth.setSession({ access_token: acc.at, refresh_token: acc.rt });
+  if (!r.error) await temp.auth.signOut({ scope: 'local' });
+}
+function askRemove(acc) {
+  const sheet = h('div', { className: 'sheet', onclick: e => { if (e.target === sheet) sheet.remove(); } });
+  sheet.append(h('form', { className: 'support', onsubmit: e => e.preventDefault() }, h('b', { textContent: 'إزالة هذا الحساب من الجهاز؟' }),
+    btn('إزالة', async () => { sheet.remove(); await removeAccount(acc); if (acc.id !== me?.id) accountsPage(); }), btn('إلغاء', () => sheet.remove())));
+  document.body.append(sheet);
+}
+function accountsPage() {
+  nav.hidden = true;
+  const top = accounts().find(x => x.id === me?.id) || [...accounts()].sort((x, y) => y.used - x.used)[0];
+  const rows = accounts().map(acc => h('div', { className: 'accrow' },
+    h('button', { type: 'button', className: 'accgo', onclick: () => enterAccount(acc) }, pic(acc.a), h('b', { dir: 'auto', textContent: acc.u }), acc.id === me?.id && h('i', { textContent: '✓' })),
+    Object.assign(btn('✕', () => askRemove(acc)), { className: 'accdel', ariaLabel: L('إزالة') })));
+  show(h('div', { className: 'page auth' }, langButton(accountsPage), top && h('button', { type: 'button', className: 'bigacc', ariaLabel: top.u, onclick: () => enterAccount(top) }, pic(top.a)), h('h2', { textContent: 'اختر حساباً' }), ...rows,
+    Object.assign(btn('إضافة حساب', () => { if (!me) return auth(true); sessionStorage.setItem('add', '1'); leaveAccount(); }), { className: 'main' }),
+    me && Object.assign(btn('رجوع', () => { nav.hidden = false; feed(); }), { className: 'link' })));
+}
+
+// زر صغير في الزاوية لتغيير اللغة قبل الدخول
+function langButton(redraw) {
+  const menu = h('div', { className: 'langmenu', hidden: true }, ...Object.entries(NAMES).map(([id, name]) => h('button', { type: 'button', className: id === lang ? 'on' : '', textContent: name, onclick: () => {
+    lang = id; try { localStorage.setItem('lang', id); } catch {}
+    setDir(); redraw();
+  } })));
+  const b = h('button', { type: 'button', className: 'globe', ariaLabel: 'اللغة', onclick: () => menu.hidden = !menu.hidden });
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9S14.500 18.500 12 21c-2.500-2.500-3.800-5.500-3.800-9S9.500 5.500 12 3z"/></svg>';
+  return h('div', { className: 'langpick' }, b, menu);
+}
+
 function auth(other) {
-  const last = !other && lastAccount();
-  const who = h('input', { placeholder: 'الاسم أو اسم المستخدم أو البريد', required: true, autocapitalize: 'none', autocomplete: 'username', value: last?.u || '', hidden: !!last });
+  // بعد «إضافة حساب» نفتح صفحة الدخول مباشرة
+  if (sessionStorage.getItem('add')) { sessionStorage.removeItem('add'); other = true; }
+  if (!other && accounts().length) return accountsPage();
+  const who = h('input', { placeholder: 'الاسم أو اسم المستخدم أو البريد', required: true, autocapitalize: 'none', autocomplete: 'username' });
   const pass = passField();
-  const submit = h('button', { className: 'main', textContent: last ? `${L('المتابعة باسم')} ${last.u}` : 'تسجيل الدخول' });
+  const submit = h('button', { className: 'main', textContent: 'تسجيل الدخول' });
   const login = async () => {
     let email = who.value.trim();
     if (!email.includes('@')) {
@@ -136,48 +234,116 @@ function auth(other) {
     if (r.error) return say(/credentials/i.test(r.error.message) ? 'المعلومات أو كلمة السر غير صحيحة' : r.error.message);
     await start();
   };
-  // مربعات الدخول السريع، تعمل بعد ربط كل خدمة
-  const socials = h('div', { className: 'socs' }, ...['Google', 'Instagram', 'TikTok', 'Facebook'].map(name => {
-    const b = h('button', { type: 'button', dir: 'ltr', ariaLabel: name, onclick: () => say('قريباً') });
-    b.append(h('img', { src: name.toLowerCase() + '.png', alt: '' }));
-    return b;
-  }));
+  const social = (name, label, onclick) => h('button', { type: 'button', className: 'soc', onclick }, h('img', { src: name + '.png', alt: '' }), h('span', { textContent: label }));
   show(h('form', { className: 'page auth', onsubmit: async e => {
     e.preventDefault(); submit.disabled = true;
     try { await login(); } finally { submit.disabled = false; }
-  } }, authHead(), last && h('div', { className: 'lastacc' }, pic(last.a), h('b', { dir: 'auto', textContent: last.u })),
-    who, pass.el, submit, last && Object.assign(btn('استخدام حساب آخر', () => auth(true)), { className: 'link' }),
-    h('div', { className: 'or' }, h('span', { textContent: 'أو' })), socials,
-    Object.assign(btn('إنشاء حساب', signupPage), { className: 'link bottom' })));
+  } }, langButton(() => auth(other)), authHead(), who, pass.el, submit, h('div', { className: 'or' }, h('span', { textContent: 'أو' })),
+    social('google', 'المتابعة عبر Google', googleLogin), social('facebook', 'المتابعة عبر Facebook', () => say('قريباً')),
+    Object.assign(btn('إنشاء حساب', signupPage), { className: 'link bottom' }),
+    accounts().length ? Object.assign(btn('رجوع', () => accountsPage()), { className: 'link' }) : null));
+}
+
+for (const [ar, fr, en, es] of [
+  ['تاريخ الميلاد', 'Date de naissance', 'Date of birth', 'Fecha de nacimiento'], ['اختر ما تحب', 'Choisissez ce que vous aimez', 'Pick what you like', 'Elige lo que te gusta'],
+  ['تأكيد', 'Confirmer', 'Confirm', 'Confirmar'], ['إلغاء', 'Annuler', 'Cancel', 'Cancelar'],
+  ['لازم يكون عمرك 13 سنة أو أكثر', 'Vous devez avoir au moins 13 ans', 'You must be at least 13', 'Debes tener al menos 13 años']
+]) { FR[ar] ||= fr; EN[ar] ||= en; ES[ar] ||= es; }
+
+const LIKES = ['anime', 'sport', 'music', 'artist', 'comedy', 'gamer', 'travel', 'student'];
+// أيقونات الاهتمامات نفسها التي تظهر في الملف الشخصي
+function likePicker() {
+  const picked = new Set();
+  const el = h('div', { className: 'badges likes' }, ...LIKES.map(id => {
+    const [color, path] = TRAIT_ICONS[id], icon = h('i', {});
+    icon.innerHTML = `<svg viewBox="0 0 24 24">${path}</svg>`;
+    const b = h('button', { type: 'button', className: 'itag', ariaLabel: tr(FREE[id]), ariaPressed: 'false', onclick: () => {
+      picked.has(id) ? picked.delete(id) : picked.add(id);
+      b.ariaPressed = String(b.classList.toggle('open', picked.has(id)));
+    } }, icon, h('em', { dir: 'auto', textContent: tr(FREE[id]) }));
+    icon.style.color = color;
+    b.style.setProperty('--c', color);
+    return b;
+  }));
+  return { picked, el };
+}
+
+// اختيار تاريخ الميلاد بستايل التطبيق بدل نافذة الهاتف
+function birthPicker() {
+  const loc = lang === 'ar' ? 'ar-DZ' : lang;
+  let value = '';
+  const field = h('button', { type: 'button', className: 'datefield', textContent: 'تاريخ الميلاد' });
+  field.onclick = () => {
+    const last = new Date().getFullYear() - 13;
+    const [y0, m0, d0] = value ? value.split('-').map(Number) : [2000, 1, 1];
+    const wheel = (list, index) => {
+      const col = h('div', { className: 'wheel' }, ...list.map((t, i) => h('button', { type: 'button', dir: 'auto', textContent: String(t), onclick: () => col.scrollTo({ top: i * 40, behavior: 'smooth' }) })));
+      const pos = () => Math.max(0, Math.min(list.length - 1, Math.round(col.scrollTop / 40)));
+      const mark = () => [...col.children].forEach((b, i) => b.classList.toggle('on', i === pos()));
+      col.onscroll = mark;
+      return { col, pos, set: () => { col.scrollTop = index * 40; mark(); } };
+    };
+    const day = wheel(Array.from({ length: 31 }, (_, i) => i + 1), d0 - 1);
+    const month = wheel(Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(loc, { month: 'long' })), m0 - 1);
+    const year = wheel(Array.from({ length: last - 1919 }, (_, i) => last - i), last - y0);
+    const close = () => sheet.remove();
+    const done = () => {
+      const y = last - year.pos(), m = month.pos() + 1, d = Math.min(day.pos() + 1, new Date(y, m, 0).getDate());
+      value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      field.textContent = new Date(y, m - 1, d).toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' });
+      field.classList.add('set'); close();
+    };
+    const sheet = h('div', { className: 'datesheet', onclick: e => { if (e.target === sheet) close(); } },
+      h('div', {}, h('b', { textContent: 'تاريخ الميلاد' }), h('div', { className: 'wheels' }, day.col, month.col, year.col),
+        h('button', { type: 'button', className: 'dok', textContent: 'تأكيد', onclick: done }), h('button', { type: 'button', className: 'dno', textContent: 'إلغاء', onclick: close })));
+    document.body.append(sheet);
+    day.set(); month.set(); year.set();
+  };
+  return { el: field, get value() { return value; } };
 }
 
 function signupPage() {
+  const full = h('input', { placeholder: 'الاسم', required: true, maxLength: 30, autocomplete: 'name' });
+  const birth = birthPicker();
   const email = h('input', { type: 'email', placeholder: 'البريد الإلكتروني', required: true, autocomplete: 'email' });
   const pass = passField();
+  const likes = likePicker();
   const submit = h('button', { className: 'main', textContent: 'استمرار' });
-  show(h('form', { className: 'page auth', onsubmit: async e => {
-    e.preventDefault(); submit.disabled = true;
+  show(h('form', { className: 'page auth signup', onsubmit: async e => {
+    e.preventDefault();
+    const limit = new Date(); limit.setFullYear(limit.getFullYear() - 13);
+    if (!birth.value || new Date(birth.value) > limit) return say('لازم يكون عمرك 13 سنة أو أكثر');
+    submit.disabled = true;
     try {
-      const d = ok(await sb.auth.signUp({ email: email.value.trim(), password: pass.input.value }));
+      // تاريخ الميلاد يبقى في بيانات الحساب الخاصة، لا يراه الآخرون
+      const d = ok(await sb.auth.signUp({ email: email.value.trim(), password: pass.input.value,
+        options: { data: { full_name: full.value.trim(), birth_date: birth.value, likes: [...likes.picked] } } }));
       if (!d.session) return say('أوقف خيار Confirm email في Supabase');
       await start();
     } finally { submit.disabled = false; }
-  } }, authHead(), h('h2', { textContent: 'إنشاء حساب' }), email, pass.el, submit,
-    Object.assign(btn('لدي حساب بالفعل', () => auth()), { className: 'link bottom' })));
+  } }, h('h2', { textContent: 'إنشاء حساب' }), full, birth.el, email, pass.el,
+    h('b', { textContent: 'اختر ما تحب' }), likes.el, submit,
+    Object.assign(btn('لدي حساب بالفعل', () => auth()), { className: 'link' })));
 }
 
-function setup(id) {
-  const full = h('input', { placeholder: 'الاسم', maxLength: 30 });
+async function setup(id) {
+  const info = (await sb.auth.getSession()).data.session?.user.user_metadata || {};
+  const full = h('input', { placeholder: 'الاسم', maxLength: 30, value: (info.full_name || '').slice(0, 30) });
   const name = h('input', { placeholder: 'اسم المستخدم', minLength: 2, maxLength: 20, required: true, pattern: '[^@]+' });
   const photo = h('input', { type: 'file', accept: 'image/*' });
+  // من دخل بـ Google لم يختر اهتماماته بعد
+  const likes = info.likes ? null : likePicker();
   show(h('form', { className: 'page auth', onsubmit: async e => {
     e.preventDefault(); me = { id };
     let avatar = null;
     if (photo.files[0]) try { avatar = (await up(photo.files[0])).url; } catch { say('تعذر رفع الصورة، يمكنك إضافتها لاحقاً'); }
     ok(await sb.from('profiles').insert({ id, username: name.value.trim(), avatar }));
-    if (full.value.trim()) await sb.from('profiles').update({ display_name: full.value.trim() }).eq('id', id);
+    const extra = { badges: likes ? [...likes.picked] : info.likes.filter(x => LIKES.includes(x)) };
+    if (full.value.trim()) extra.display_name = full.value.trim();
+    await sb.from('profiles').update(extra).eq('id', id);
     start();
-  } }, authHead(), h('h2', { textContent: 'أكمل حسابك' }), full, name, h('label', {}, 'صورة الحساب', photo), h('button', { className: 'main', textContent: 'حفظ' })));
+  } }, authHead(), h('h2', { textContent: 'أكمل حسابك' }), full, name, h('label', {}, 'صورة الحساب', photo),
+    likes && h('b', { textContent: 'اختر ما تحب' }), likes?.el, h('button', { className: 'main', textContent: 'حفظ' })));
 }
 
 const seen = new IntersectionObserver(es => es.forEach(x => x.isIntersecting ? x.target.play().catch(() => {}) : x.target.pause()), { threshold: .6 });
@@ -1375,7 +1541,8 @@ function settings() {
     item('ban', 'المحظورون', '', blockedPage),
     item('user', 'تعديل الملف', '', editProfile),
     item('gift', 'إدخال كود', '', codeSheet),
-    item('logout', 'تسجيل الخروج', '', async () => { window.Android?.notify?.('', '', ''); await sb.auth.signOut(); try { Object.keys(localStorage).filter(k => k === 'me' || /^(msgs|u)-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {} location.reload(); }))));
+    item('user', 'تبديل الحساب', '', accountsPage),
+    item('logout', 'تسجيل الخروج', '', leaveAccount))));
 }
 
 function drawNav() {
@@ -1404,7 +1571,7 @@ async function start() {
     if (!me) return setup(session.user.id);
     keep('me', me);
   }
-  try { localStorage.setItem('lastacc', JSON.stringify({ u: me.username, a: me.avatar })); } catch {}
+  keepAccount(session);
   await loadStars().catch(() => {});
   paint(); drawNav(); nav.hidden = false; navBadge(); actBadge().catch(() => {}); if (!document.documentElement.classList.contains('bubble')) {
     const shared = Number(new URLSearchParams(location.search).get('post'));
@@ -1422,7 +1589,9 @@ async function start() {
   if (window.Android?.notify) sb.rpc('notify_token').then(r => { if (r.data) Android.notify(SUPABASE_URL, SUPABASE_KEY, r.data); });
   sb.channel('rx').on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, () => { if (chat) load(); }).subscribe();
 }
-if (SUPABASE_URL && SUPABASE_KEY) { sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY); start(); }
+if (SUPABASE_URL && SUPABASE_KEY) { sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
+  sb.auth.onAuthStateChange((event, session) => { if (session && (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')) setTimeout(() => keepAccount(session)); });
+  start(); }
 else show(h('p', { className: 'page', textContent: 'التطبيق غير مربوط بعد: أضف الرابط والمفتاح في config.js' }));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
