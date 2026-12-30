@@ -702,7 +702,7 @@ const tapRow = (u, open, ...x) => { const r = row(u, ...x); r.style.cursor = 'po
 
 
 const GONE = 'تم حذف هذه الرسالة';
-const preview = body => body === '::del::' ? L(GONE) : body.startsWith('::img::') ? '📷 صورة' : body.startsWith('::aud::') ? '🎤 رسالة صوتية' : body.startsWith('::sty::') ? '📖 قصة' : body;
+const preview = body => body === '::del::' ? L(GONE) : body.startsWith('::gm::') ? `🎮 ${L('إكس أو')}` : body.startsWith('::img::') ? '📷 صورة' : body.startsWith('::aud::') ? '🎤 رسالة صوتية' : body.startsWith('::sty::') ? '📖 قصة' : body;
 // إعدادات خاصة بكل صديق، محفوظة في هذا الجهاز فقط
 const RELS = { love: ['❤️', 'حبيبي'], spouse: ['💍', 'زوجي / زوجتي'], mom: ['👩', 'أمي'], dad: ['👨', 'أبي'], bro: ['🤝', 'أخ / أخت'], best: ['⭐', 'أعز الأصدقاء'], close: ['💛', 'مقرّب'], friend: ['🙂', 'صديق'], known: ['👋', 'من معارفي'], stranger: ['❔', 'غريب'] };
 const COLORS = ['', '#0f6b5c', '#7b4dd6', '#d6336c', '#d9480f', '#1c6fd1', '#495057'];
