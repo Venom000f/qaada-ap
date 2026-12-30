@@ -1543,7 +1543,7 @@ function editProfile() {
     aiRow, proRow, done, avatar, wall));
 }
 
-const THEMES = [['light', 'صباحي', '☀️', 0], ['dark', 'ليلي', '🌙', 0], ['nature', 'الطبيعة', '🌿', 250], ['ocean', 'المحيط', '🌊', 250], ['love', 'الحب', '❤️', 250]];
+const THEMES = [['light', 'صباحي', '☀️', 0], ['dark', 'ليلي', '🌙', 0], ['nature', 'الزمرد', '🌿', 250], ['ocean', 'المحيط', '🌊', 250], ['love', 'روز جولد', '🌹', 250], ['royal', 'ملكي', '👑', 250], ['burgundy', 'عنابي', '🍷', 250], ['amethyst', 'أميثيست', '🔮', 250], ['onyx', 'أسود وذهب', '🏆', 250], ['pearl', 'لؤلؤي', '🤍', 250]];
 const SKINS = [['', 'بدون', '🚫', 0], ['bg-hearts', 'قلوب', '💗', 0], ['bg-stars', 'نجوم', '⭐', 0], ['bg-ball', 'كرة', '⚽', 150], ['bg-rose', 'ورود', '🌹', 150], ['bg-moon', 'قمر', '🌙', 150], ['bg-space', 'فضاء', '🪐', 150], ['bg-game', 'ألعاب', '🎮', 150], ['bg-cat', 'قطط', '🐱', 150], ['bg-snow', 'ثلج', '❄️', 150], ['bg-music', 'موسيقى', '🎵', 150]];
 async function picker(box, items, key, asking) {
   const [owned, balance] = await Promise.all([sb.rpc('fon_themes').then(ok), sb.rpc('fon_balance').then(ok)]);
