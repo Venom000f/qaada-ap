@@ -5,9 +5,9 @@
 .gm .main{background:#e6c065;border-color:#e6c065;color:#122019;font-weight:700}.gm .item{width:100%;animation:gmin .3s both}@keyframes gmin{from{opacity:0;translate:0 -10px}}
 .gm .row2{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}.gm input{width:88px;margin:0;text-align:center;border-radius:99px}
 .gm .grid3{display:grid;grid-template-columns:repeat(3,92px);gap:8px;direction:ltr}.gm .grid3 button{height:92px;border-radius:20px;padding:0;font-size:2.5rem;font-weight:700}.gm .grid3 button.x{color:#c77dff}.gm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.gm .ic,.dr .ic{width:52px;height:52px;min-height:0;margin:0;padding:0;border:1px solid #8884;background:#8881;color:inherit;border-radius:50%;display:grid;place-items:center}.dr .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.gm .ic.on,.dr .ic.on{background:#1fae78;border-color:#1fae78;color:#fff}
+.gm .ic,.dr .ic{width:52px;height:52px;min-height:0;margin:0;padding:0;border:1px solid #8884;background:#8881;color:inherit;border-radius:50%;display:grid;place-items:center}.mk{position:relative;display:inline-block;line-height:0;margin-bottom:8px}.mk .vb{position:absolute;left:50%;bottom:-10px;translate:-50% 0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#c0392b;color:#fff;border:2px solid #081c17}.mk .vb.on{background:#1fae78}.mk .vb.talk{box-shadow:0 0 0 4px #1fae7866}.mk .vb svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.gone .vb{visibility:hidden}.dr .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.gm .ic.on,.dr .ic.on{background:#1fae78;border-color:#1fae78;color:#fff}
 .gm .players{width:100%;max-width:400px;display:flex;justify-content:space-between;align-items:center;gap:6px}.gm .players>b{flex:1;text-align:center}
-.gm .p{display:flex;align-items:center;gap:8px}.gm .who{display:grid;justify-items:center;gap:4px;font-size:.85rem}.gm .who span{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm .p{display:flex;align-items:center;gap:8px}.gm .who{display:grid;justify-items:center;gap:4px;font-size:.85rem}.gm .who>span:not(.mk){max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gm .who img{width:66px;height:66px;border-radius:50%;object-fit:cover;border:4px solid transparent}.gm .turn img{border-color:#ffd54a;box-shadow:0 0 18px #ffd54a99}.gm .gone img{visibility:hidden}
 .gm .score{min-width:40px;padding:5px 10px;border-radius:99px;border:1.5px solid #27a35a;background:#27a35a26;font-size:1.4rem;text-align:center}
 .gm .grid3 button.o{color:#4cc2ff}.gm .grid3 button.w{border-color:#ffd54a;background:#ffd54a26}
@@ -24,6 +24,18 @@
   function voiceKit(ch, my, other, offerer) {
     const audio = h('audio', { autoplay: true });
     let pc, sender, track, open = false, ice = [], dead = false;
+    // علامة المايك تحت كل صورة: مفتوح أو مقفول، وتنبض وقت الكلام
+    const badge = () => h('i', { className: 'vb' });
+    const myBadge = badge(), hisBadge = badge();
+    const paintBadge = (el, on) => { el.classList.toggle('on', on); el.innerHTML = svg(MIC + (on ? '' : '<path d="M3 3l18 18"/>')); };
+    paintBadge(myBadge, false); paintBadge(hisBadge, false);
+    const wrap = (img, el) => h('span', { className: 'mk' }, img, el);
+    const meter = setInterval(async () => {
+      if (!pc) return;
+      let a = 0, b2 = 0;
+      (await pc.getStats().catch(() => new Map())).forEach(r => { if (r.kind !== 'audio') return; if (r.type === 'media-source') a = r.audioLevel || 0; if (r.type === 'inbound-rtp') b2 = r.audioLevel || 0; });
+      myBadge.classList.toggle('talk', open && a > .02); hisBadge.classList.toggle('talk', b2 > .02);
+    }, 300);
     const tx = (event, data = {}) => ch.send({ type: 'broadcast', event, payload: { from: my, ...data } });
     const on = (event, fn) => ch.on('broadcast', { event }, ({ payload: p }) => { if (p.from === other) fn(p); });
     const peer = () => {
@@ -33,7 +45,9 @@
       pc.ontrack = e => { audio.srcObject = new MediaStream([e.track]); audio.play().catch(() => {}); };
     };
     const flush = async () => { for (const c of ice.splice(0)) await pc.addIceCandidate(c); };
+    on('mic', p => paintBadge(hisBadge, !!p.on));
     on('hi', async () => {
+      tx('mic', { on: open });
       if (!offerer) return tx('hi');
       peer(); sender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
       if (track) await sender.replaceTrack(track);
@@ -64,11 +78,11 @@
         if (dead) return track.stop();
         await sender?.replaceTrack(track);
       }
-      open = !open; track.enabled = open;
+      open = !open; track.enabled = open; paintBadge(myBadge, open); tx('mic', { on: open });
       mic.className = open ? 'ic on' : 'ic'; mic.innerHTML = svg(MIC + (open ? '' : '<path d="M3 3l18 18"/>'));
     });
     mic.innerHTML = svg(MIC + '<path d="M3 3l18 18"/>'); mic.ariaLabel = L('المايك');
-    return { spk, mic, audio, tx, on, hello: () => tx('hi'), stop: () => { dead = true; track?.stop(); pc?.close(); } };
+    return { spk, mic, audio, tx, on, myBadge, hisBadge, wrap, hello: () => tx('hi'), stop: () => { dead = true; clearInterval(meter); track?.stop(); pc?.close(); } };
   }
   window.voiceKit = voiceKit;
 
@@ -94,7 +108,7 @@
     });
     const panel = h('div', { className: 'row2', dir: 'ltr', hidden: true }, b('−', '', () => set(+inp.value - 100)), inp, b('+', '', () => set(+inp.value + 100)), start);
     const items = ['إكس أو', 'لعبة الذاكرة', 'ارسم وخمّن'].map((t, i) => {
-      const el = b(t, 'item', () => { if (i === 2) { drawPanel.hidden = !drawPanel.hidden; return; } if (i) return say('قريباً'); if (g) return play(u, g, my); panel.hidden = !panel.hidden; });
+      const el = b(t, 'item', () => { if (i === 2) { drawPanel.hidden = !drawPanel.hidden; return; } if (i) { if (memoPanel) memoPanel.hidden = !memoPanel.hidden; else say('قريباً'); return; } if (g) return play(u, g, my); panel.hidden = !panel.hidden; });
       el.style.animationDelay = i * .12 + 's'; return el;
     });
     const box = h('div', { className: 'gm' });
@@ -104,6 +118,8 @@
       past.innerHTML = svg('<path d="M3 12a9 9 0 109-9 9 9 0 00-7 3.5M5 3v4h4M12 8v4l3 2"/>');
       return h('div', { className: 'gwrap' }, h('div', { className: 'gbox' }, h('div', { className: 'grow' }, el, past)));
     });
+    const memoPanel = window.memoGame?.setup(u);
+    if (memoPanel) { memoPanel.hidden = true; rows[1].append(memoPanel); }
     const drawPanel = window.drawGame.setup(u);
     drawPanel.hidden = true;
     rows[2].append(drawPanel);
@@ -154,27 +170,10 @@
     const ch = sb.channel('game:' + g.id, { config: { presence: { key: my } } });
     ch.on('presence', { event: 'sync' }, () => { his.el.classList.toggle('gone', !(u.id in ch.presenceState())); });
     const voice = voiceKit(ch, my, u.id, g.x === my), { tx, on } = voice;
+    [[mine, voice.myBadge], [his, voice.hisBadge]].forEach(([p, badge]) => { const img = p.el.querySelector('.who img'); img.replaceWith(h('span', { className: 'mk' })); p.el.querySelector('.who .mk').append(img, badge); });
     const refresh = async () => { const r = await sb.from('games').select('*').eq('id', g.id).single(); if (r.data) render(r.data); };
     ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: 'id=eq.' + g.id }, p => render(p.new))
       .subscribe(s => { if (s === 'SUBSCRIBED') { ch.track({}); voice.hello(); refresh(); } });
-
-    const spk = b('', 'ic on', () => {
-      audio.muted = !audio.muted;
-      spk.className = audio.muted ? 'ic' : 'ic on';
-      spk.innerHTML = svg(SPK + (audio.muted ? '<path d="M3 3l18 18"/>' : '<path d="M16 9a4 4 0 010 6M19 6a8 8 0 010 12"/>'));
-    });
-    spk.innerHTML = svg(SPK + '<path d="M16 9a4 4 0 010 6M19 6a8 8 0 010 12"/>'); spk.ariaLabel = L('الصوت');
-    const mic = b('', 'ic', async () => {
-      if (!track) {
-        try { track = (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })).getAudioTracks()[0]; }
-        catch { return say('اسمح باستعمال الميكروفون'); }
-        if (!mic.isConnected) return track.stop();
-        await sender?.replaceTrack(track);
-      }
-      open = !open; track.enabled = open;
-      mic.className = open ? 'ic on' : 'ic'; mic.innerHTML = svg(MIC + (open ? '' : '<path d="M3 3l18 18"/>'));
-    });
-    mic.innerHTML = svg(MIC + '<path d="M3 3l18 18"/>'); mic.ariaLabel = L('المايك');
 
     // إعادة اللعب بنفس النقاط، وصاحبك ينتقل معك للجولة الجديدة
     again.onclick = async () => {
@@ -251,6 +250,7 @@
   // سجل المباريات المنتهية بينكما
   async function log(u, game) {
     if (game === 2) return window.drawGame.log(u);
+    if (game === 1 && window.memoGame) return window.memoGame.log(u);
     leave();
     const my = await uid();
     const r = await sb.from('games').select('*').eq('done', true).or(`and(x.eq.${my},o.eq.${u.id}),and(x.eq.${u.id},o.eq.${my})`);

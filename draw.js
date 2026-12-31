@@ -64,6 +64,7 @@
     const his = body.querySelector('.pls span:last-child');
     his.classList.toggle('gone', !here());
     voiceRow.append(voice.spk, voice.mic, voice.audio);
+    body.querySelectorAll('.pls > span > .av').forEach((img, i) => { const mk = h('span', { className: 'mk' }); img.replaceWith(mk); mk.append(img, i ? voice.hisBadge : voice.myBadge); });
     const strokes = g.strokes || []; strokes.forEach(s => paint(x, s));
     let timer, over = false, heard = [];
     const tick = fn => { clearInterval(timer); timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); fn(); }, 1000); };
