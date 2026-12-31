@@ -107,8 +107,8 @@
       } catch { start.disabled = false; say('تعذر بدء اللعبة'); }
     });
     const panel = h('div', { className: 'row2', dir: 'ltr', hidden: true }, b('−', '', () => set(+inp.value - 100)), inp, b('+', '', () => set(+inp.value + 100)), start);
-    const items = ['إكس أو', 'لعبة الذاكرة', 'ارسم وخمّن'].map((t, i) => {
-      const el = b(t, 'item', () => { if (i === 2) { drawPanel.hidden = !drawPanel.hidden; return; } if (i) { if (memoPanel) memoPanel.hidden = !memoPanel.hidden; else say('قريباً'); return; } if (g) return play(u, g, my); panel.hidden = !panel.hidden; });
+    const items = ['إكس أو', 'لعبة الذاكرة', 'ارسم وخمّن', ...(window.advGame ? ['المغامرة'] : [])].map((t, i) => {
+      const el = b(t, 'item', () => { if (i === 3) { advPanel.hidden = !advPanel.hidden; return; } if (i === 2) { drawPanel.hidden = !drawPanel.hidden; return; } if (i) { if (memoPanel) memoPanel.hidden = !memoPanel.hidden; else say('قريباً'); return; } if (g) return play(u, g, my); panel.hidden = !panel.hidden; });
       el.style.animationDelay = i * .12 + 's'; return el;
     });
     const box = h('div', { className: 'gm' });
@@ -120,6 +120,8 @@
     });
     const memoPanel = window.memoGame?.setup(u);
     if (memoPanel) { memoPanel.hidden = true; rows[1].append(memoPanel); }
+    const advPanel = window.advGame?.setup(u);
+    if (advPanel) { advPanel.hidden = true; rows[3].append(advPanel); }
     const drawPanel = window.drawGame.setup(u);
     drawPanel.hidden = true;
     rows[2].append(drawPanel);
@@ -250,6 +252,7 @@
   // سجل المباريات المنتهية بينكما
   async function log(u, game) {
     if (game === 2) return window.drawGame.log(u);
+    if (game === 3) return window.advGame.log(u);
     if (game === 1 && window.memoGame) return window.memoGame.log(u);
     leave();
     const my = await uid();
